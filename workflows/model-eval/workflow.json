@@ -1,0 +1,98 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-workflow/v1.json",
+  "manifestVersion": 1,
+  "name": "model-eval",
+  "manifest": "manifest.json",
+  "title": "Model eval",
+  "summary": "Run a prompt suite against Anthropic, OpenAI and Google Vertex models every night or on demand. A decision model judges each answer, the results go to Pano, and a regression files an AgentRQ issue.",
+  "readme": "README.md",
+  "icon": "icon.svg",
+  "group": "software",
+  "category": "developer-tools",
+  "connectors": [
+    {
+      "name": "anthropic",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Answers the suite's prompts with Claude (/providers)"
+    },
+    {
+      "name": "openai",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Answers the suite's prompts with an OpenAI model, when /providers lists it",
+      "optional": true
+    },
+    {
+      "name": "google-vertex-key",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Answers the suite's prompts with a Gemini model, when /providers lists it",
+      "optional": true
+    },
+    {
+      "choice": "decide",
+      "setting": "/decide/provider",
+      "why": "Judges each answer against the case's expectation (check)",
+      "options": [
+        {
+          "name": "typesafe-jev",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai-decisions",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    },
+    {
+      "name": "agentrq",
+      "repo": "agentrq/agentrq",
+      "why": "Reads the suite and earlier results from Pano, saves the results, and files an issue for a regression"
+    }
+  ],
+  "triggers": [],
+  "schedules": [
+    {
+      "title": "Nightly at 02:00",
+      "schedule": "0 2 * * *",
+      "timeZone": "UTC",
+      "input": {}
+    }
+  ],
+  "settingsExample": {
+    "providers": [
+      {
+        "provider": "anthropic"
+      },
+      {
+        "provider": "openai"
+      },
+      {
+        "provider": "google-vertex-key"
+      }
+    ],
+    "suite": {
+      "panoDocId": "<Pano doc id>"
+    },
+    "results": {
+      "panoDocId": "<Pano doc id>",
+      "ttlDays": 30
+    },
+    "threshold": 0.8,
+    "maxDrop": 0.1,
+    "decide": {
+      "provider": "typesafe-jev"
+    },
+    "agentrq": {
+      "projectId": "<AgentRQ project id>"
+    }
+  },
+  "examples": [
+    {
+      "title": "A two-case suite, inline",
+      "input": "examples/inline-suite.json"
+    },
+    {
+      "title": "A suite in a Pano doc",
+      "input": "examples/pano-suite.json"
+    }
+  ]
+}

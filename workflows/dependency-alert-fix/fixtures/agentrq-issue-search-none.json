@@ -1,0 +1,1 @@
+"{\"issues\": [{\"id\": \"0iSsUe00003\", \"identifier\": \"SEC-3\", \"title\": \"Bump lodash to 4.17.21 in octocat/Hello-World [dependabot:octocat/Hello-World#4]\", \"status\": \"completed\", \"blockedByOpen\": 0}, {\"id\": \"0iSsUe00009\", \"identifier\": \"SEC-9\", \"title\": \"Bump ms [snyk:npm:ms:20170412@snyk/goof]\", \"status\": \"cancelled\", \"blockedByOpen\": 0}]}"

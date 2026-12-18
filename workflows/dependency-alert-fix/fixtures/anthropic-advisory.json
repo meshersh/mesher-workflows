@@ -1,0 +1,17 @@
+{
+  "id": "msg_fixture",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "",
+  "json": {
+    "headline": "lodash before 4.17.21 runs attacker-supplied code through template()",
+    "advisory": "lodash's template() builds a function from its options, so a caller that passes untrusted input as a template option can run code. The frontend bundles lodash as a runtime dependency; exploiting it needs a code path that hands user input to template().",
+    "fixVersion": "4.17.21",
+    "upgradePlan": [
+      "Bump lodash to 4.17.21 in frontend/package.json and refresh frontend/package-lock.json",
+      "Search for template( calls and check none takes user input",
+      "Run the frontend tests and open a pull request"
+    ],
+    "breakingRisk": "Low: 4.17.21 is a patch release of the same major."
+  }
+}

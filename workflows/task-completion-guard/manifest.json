@@ -1,0 +1,188 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "task-completion-guard",
+  "group": "software",
+  "category": "developer-tools",
+  "title": "Task completion guard",
+  "version": "0.1.0",
+  "description": "When an agent completes an AgentRQ task, finds its pull request by the task ID. No pull request, one closed without merging, or failing checks send the agent a follow-up; a merged one can be posted to Discord, and a likely docs impact becomes a task for the docs workspace.",
+  "workflow": {
+    "start": "start",
+    "input": {
+      "type": "object",
+      "description": "The agentrq hook's {event, payload}, or {taskId, workspaceId} for a manual run (the run checks it has one or the other)",
+      "properties": {
+        "event": {
+          "type": "string",
+          "description": "The agentrq hook's event: task.completed"
+        },
+        "payload": {
+          "type": "object",
+          "description": "AgentRQ's webhook, {type, timestamp, data}, as the hook passed it on"
+        },
+        "taskId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]{11}$",
+          "description": "For a manual run: the AgentRQ task ID"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For a manual run: the task's workspace"
+        }
+      },
+      "additionalProperties": false
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "workspaces": {
+          "type": "object",
+          "description": "The AgentRQ workspaces to guard, by workspace ID: their tasks change code in this repository. A task of any other workspace is skipped",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "repo": {
+                "type": "string",
+                "pattern": "^[^/\\s]+/[^/\\s]+$",
+                "description": "The repository, owner/name, where the workspace's pull requests are"
+              }
+            },
+            "required": [
+              "repo"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "docs": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The AgentRQ workspace that gets a task when a change likely needs docs; no docs check when left out"
+            },
+            "threshold": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.6,
+              "description": "The docs check's probability from which the docs workspace gets a task"
+            }
+          },
+          "additionalProperties": false
+        },
+        "notify": {
+          "type": "object",
+          "properties": {
+            "discord": {
+              "type": "object",
+              "properties": {
+                "channelId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The Discord channel merged pull requests are posted to; none when left out"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "decide": {
+          "type": "object",
+          "description": "The decision model that checks for a docs impact",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "typesafe-jev",
+                "openai-decisions"
+              ],
+              "default": "typesafe-jev"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "workspaces"
+      ],
+      "additionalProperties": false
+    },
+    "uses": [
+      "agentrq",
+      "github",
+      "discord",
+      "typesafe-jev",
+      "openai-decisions"
+    ],
+    "steps": [
+      {
+        "name": "start",
+        "title": "Read the task",
+        "description": "Skips a task outside /workspaces or a person's; searches the repository for a pull request with the task ID in its title",
+        "ok": [
+          "found"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "found",
+        "title": "Find the pull request",
+        "description": "Reads the checks of an open or merged pull request; else follows up",
+        "ok": [
+          "checked",
+          "act"
+        ],
+        "err": [
+          "checked",
+          "act_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "checked",
+        "title": "Checks",
+        "description": "Notes the failing and running checks, then acts",
+        "ok": [
+          "act"
+        ],
+        "err": [
+          "act_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "act",
+        "title": "Act",
+        "description": "Notes what the last action did (task followUp, Discord, docs check, docs task), then does the next",
+        "ok": [
+          "act"
+        ],
+        "err": [
+          "act_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "act_failed",
+        "title": "An action failed",
+        "description": "Notes the failure, then does the next action",
+        "ok": [
+          "act"
+        ],
+        "err": [
+          "act_failed"
+        ],
+        "retries": 1
+      }
+    ]
+  }
+}

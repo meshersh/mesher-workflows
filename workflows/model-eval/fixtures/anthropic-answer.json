@@ -1,0 +1,6 @@
+{
+  "id": "msg_fixture",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "Paris is the capital of France."
+}

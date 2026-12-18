@@ -22,6 +22,15 @@
     },
     {
       "package": "workflows/daily-dev-digest/workflow.json"
+    },
+    {
+      "package": "workflows/dependency-alert-fix/workflow.json"
+    },
+    {
+      "package": "workflows/model-eval/workflow.json"
+    },
+    {
+      "package": "workflows/task-completion-guard/workflow.json"
     }
   ]
 }

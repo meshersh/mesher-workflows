@@ -190,6 +190,33 @@ pub fn pano_save(title: &str, markdown: &str, ttl_days: Option<u32>) -> Call {
     call("pano", "save", Value::Object(payload))
 }
 
+/// `pano save` with an `id`: replaces the title and markdown of the doc
+/// `id`, read at `version` (refused if it changed since). `ttl_days` as in
+/// [`pano_save`].
+#[must_use]
+pub fn pano_replace(
+    id: &str,
+    version: u64,
+    title: &str,
+    markdown: &str,
+    ttl_days: Option<u32>,
+) -> Call {
+    let mut save = pano_save(title, markdown, ttl_days);
+    save.input["payload"]["id"] = json!(id);
+    save.input["payload"]["version"] = json!(version);
+    save
+}
+
+/// The version in a `pano read` or `pano save` answer: its `version`, or
+/// its `doc`'s.
+#[must_use]
+pub fn version_of(answer: &Value) -> Option<u64> {
+    answer
+        .get("version")
+        .or_else(|| answer.pointer("/doc/version"))
+        .and_then(Value::as_u64)
+}
+
 /// The link to the Pano doc `id`, from an AgentRQ task or doc.
 #[must_use]
 pub fn pano_link(id: &str) -> String {
@@ -350,6 +377,13 @@ mod tests {
             json!({"title": "T", "markdown": "# T"})
         );
         assert_eq!(pano_link("0kGogHmaqvZ"), "/pano/0kGogHmaqvZ");
+        assert_eq!(
+            pano_replace("0kGogHmaqvZ", 3, "T", "# T", None).input,
+            json!({"action": "save", "payload": {"id": "0kGogHmaqvZ", "version": 3, "title": "T", "markdown": "# T"}})
+        );
+        assert_eq!(version_of(&json!({"id": "d", "version": 4})), Some(4));
+        assert_eq!(version_of(&json!({"doc": {"version": 5}})), Some(5));
+        assert_eq!(version_of(&json!("saved")), None);
     }
 
     #[test]

@@ -150,6 +150,34 @@ impl Repo {
         )
     }
 
+    /// `search_pull_requests`: the pull requests, open or closed, whose
+    /// title has `words` (such as an AgentRQ task ID), most recently
+    /// updated first.
+    #[must_use]
+    pub fn pull_requests_titled(&self, words: &str, per_page: u32) -> Call {
+        Call::new(
+            GITHUB,
+            "search_pull_requests",
+            self.args(json!({
+                "query": format!("repo:{} is:pr {words} in:title", self.full_name()),
+                "sort": "updated",
+                "order": "desc",
+                "perPage": per_page,
+            })),
+        )
+    }
+
+    /// `pull_request_read get_check_runs`: the check runs of a pull
+    /// request's head commit.
+    #[must_use]
+    pub fn check_runs(&self, number: u64) -> Call {
+        Call::new(
+            GITHUB,
+            "pull_request_read",
+            self.args(json!({"method": "get_check_runs", "pullNumber": number})),
+        )
+    }
+
     /// `list_pull_requests`: the open pull requests, most recently updated
     /// first.
     #[must_use]
@@ -223,6 +251,75 @@ pub fn items_of(answer: &Value, keys: &[&str]) -> Vec<Value> {
         .or_else(|| keys.iter().find_map(|key| answer.get(*key)?.as_array()))
         .cloned()
         .unwrap_or_default()
+}
+
+/// One check run of a pull request.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CheckRun {
+    /// Its name, such as `test`.
+    pub name: String,
+    /// `queued`, `in_progress` or `completed`.
+    pub status: String,
+    /// When completed: `success`, `failure`, `timed_out`, `cancelled`, …
+    pub conclusion: String,
+    /// Its page.
+    pub url: String,
+}
+
+impl CheckRun {
+    /// Whether it finished and did not pass: failed, timed out, was
+    /// cancelled, or needs an action.
+    #[must_use]
+    pub fn failed(&self) -> bool {
+        matches!(
+            self.conclusion.as_str(),
+            "failure" | "timed_out" | "cancelled" | "action_required" | "startup_failure"
+        )
+    }
+
+    /// Whether it has not finished yet.
+    #[must_use]
+    pub fn pending(&self) -> bool {
+        self.status != "completed" && self.conclusion.is_empty()
+    }
+}
+
+/// The check runs of a `get_check_runs` answer: its `check_runs`, as the
+/// text answer has them or under `CheckRuns` in the structured one.
+#[must_use]
+pub fn check_runs_of(answer: &Value) -> Vec<CheckRun> {
+    let runs = answer.get("CheckRuns").unwrap_or(answer);
+    items_of(runs, &["check_runs"])
+        .iter()
+        .map(|run| {
+            let text = |key: &str| {
+                run.get(key)
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned()
+            };
+            CheckRun {
+                name: text("name"),
+                status: text("status"),
+                conclusion: text("conclusion"),
+                url: text("html_url"),
+            }
+        })
+        .collect()
+}
+
+/// Whether a pull request in a search or `get` answer was merged: its
+/// `merged`, or a `merged_at` of its own or under `pull_request`.
+#[must_use]
+pub fn was_merged(pull: &Value) -> bool {
+    let at = |pointer: &str| {
+        pull.pointer(pointer)
+            .and_then(Value::as_str)
+            .is_some_and(|at| !at.is_empty())
+    };
+    pull.get("merged").and_then(Value::as_bool) == Some(true)
+        || at("/merged_at")
+        || at("/pull_request/merged_at")
 }
 
 /// The text of the logs in a `get_job_logs` answer: each job's name and
@@ -337,6 +434,43 @@ mod tests {
             Vec::<Value>::new()
         );
         assert_eq!(items_of(&json!("text"), &["items"]), Vec::<Value>::new());
+    }
+
+    #[test]
+    fn finds_pull_requests_and_their_checks() {
+        let r = repo();
+        let c = r.pull_requests_titled("0kGogHmaqvZ", 5);
+        assert_eq!(c.tool, "search_pull_requests");
+        assert_eq!(c.input["query"], "repo:acme/api is:pr 0kGogHmaqvZ in:title");
+        assert_eq!(
+            r.check_runs(5).input,
+            json!({"owner": "acme", "repo": "api", "method": "get_check_runs", "pullNumber": 5})
+        );
+        let runs = json!({"total_count": 3, "check_runs": [
+            {"name": "test", "status": "completed", "conclusion": "failure", "html_url": "u"},
+            {"name": "lint", "status": "in_progress"},
+            {"name": "doc", "status": "completed", "conclusion": "success"}
+        ]});
+        let read = check_runs_of(&runs);
+        assert_eq!(read.len(), 3);
+        assert_eq!(read[0].url, "u");
+        assert_eq!(
+            read.iter()
+                .map(|r| (r.failed(), r.pending()))
+                .collect::<Vec<_>>(),
+            [(true, false), (false, true), (false, false)]
+        );
+        let structured = json!({"CheckRuns": runs});
+        assert_eq!(check_runs_of(&structured), read);
+        assert_eq!(check_runs_of(&json!("none")), []);
+        assert!(was_merged(&json!({"merged": true})));
+        assert!(was_merged(&json!({"merged_at": "2026-12-01T00:00:00Z"})));
+        assert!(was_merged(
+            &json!({"pull_request": {"merged_at": "2026-12-01T00:00:00Z"}})
+        ));
+        assert!(!was_merged(
+            &json!({"merged": false, "merged_at": "", "pull_request": {"merged_at": null}})
+        ));
     }
 
     #[test]

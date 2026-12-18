@@ -1,0 +1,6 @@
+{
+  "id": "resp_fixture",
+  "model": "gpt-5.5",
+  "status": "completed",
+  "text": "The capital of France is Paris."
+}

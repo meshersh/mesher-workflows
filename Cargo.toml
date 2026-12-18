@@ -11,6 +11,9 @@ members = [
     "workflows/incident-to-fix",
     "workflows/release-notes",
     "workflows/daily-dev-digest",
+    "workflows/dependency-alert-fix",
+    "workflows/model-eval",
+    "workflows/task-completion-guard",
 ]
 
 [workspace.package]

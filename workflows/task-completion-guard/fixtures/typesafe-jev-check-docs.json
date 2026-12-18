@@ -1,0 +1,9 @@
+{
+  "probability": 0.81,
+  "confidence": 0.77,
+  "model": "jev-1.14.0",
+  "usage": {
+    "inputTokens": 240,
+    "outputTokens": 1
+  }
+}
