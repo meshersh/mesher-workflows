@@ -6,7 +6,7 @@
   "group": "software",
   "category": "developer-tools",
   "title": "Pull request review",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "When a pull request is opened or a review is requested, one or two models review its diff. A decision model checks each finding against the diff and drops what it does not support. The rest are posted as one review, and blocking findings go to the AgentRQ task named in the pull request.",
   "workflow": {
     "start": "start",
