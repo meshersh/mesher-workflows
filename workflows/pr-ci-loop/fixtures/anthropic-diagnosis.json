@@ -1,0 +1,14 @@
+{
+  "id": "msg_fixture",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "",
+  "json": {
+    "headline": "accept_expired returns 200 for an expired invite",
+    "cause": "The accept handler checks the expiry after it marks the invite used, so an expired token still succeeds.",
+    "fix": "Check expires_at before accepting and answer 410 Gone; keep the test as it is.",
+    "files": [
+      "src/invites.rs"
+    ]
+  }
+}

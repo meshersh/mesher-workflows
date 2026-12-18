@@ -1,0 +1,65 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-workflow/v1.json",
+  "manifestVersion": 1,
+  "name": "spec-to-agentrq",
+  "manifest": "manifest.json",
+  "title": "Spec → AgentRQ project",
+  "summary": "Turn a spec into an AgentRQ project with milestones and issues, blockers linked, and hand the unblocked issues to an agent workspace. Optionally review the plan before anything is created.",
+  "readme": "README.md",
+  "icon": "icon.svg",
+  "group": "productivity",
+  "category": "project-management",
+  "connectors": [
+    {
+      "name": "agentrq",
+      "repo": "agentrq/agentrq",
+      "why": "Reads the Pano spec, creates the project, milestones and issues, links blockers and dispatches issues"
+    },
+    {
+      "choice": "llm",
+      "setting": "/llm/provider",
+      "why": "Plans the spec: project, milestones, issues and blockers",
+      "options": [
+        {
+          "name": "anthropic",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex-key",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    }
+  ],
+  "triggers": [],
+  "schedules": [],
+  "settingsExample": {
+    "llm": {
+      "provider": "anthropic"
+    },
+    "dispatch": {
+      "workspaceId": "<AgentRQ workspace id>"
+    },
+    "review": {
+      "required": false
+    }
+  },
+  "examples": [
+    {
+      "title": "A spec given inline",
+      "input": "examples/spec.json"
+    },
+    {
+      "title": "A spec in a Pano doc, reviewed before filing",
+      "input": "examples/pano-doc.json"
+    }
+  ]
+}

@@ -1,9 +1,13 @@
 [workspace]
 resolver = "3"
-# Each crate is listed by path, e.g. "crates/<name>". Not a "crates/*"
-# glob: cargo fails on a glob that matches nothing. While the list is empty,
-# scripts/ci.sh skips the cargo jobs.
-members = []
+# Each crate is listed by path, e.g. "crates/<name>" or "workflows/<name>".
+# Not a "crates/*" glob: cargo fails on a glob that matches nothing.
+members = [
+    "crates/mesher-workflow-kit",
+    "workflows/spec-to-agentrq",
+    "workflows/github-issue-triage",
+    "workflows/pr-ci-loop",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -15,6 +19,24 @@ homepage = "https://mesher.sh"
 
 # A crate takes these with `[lints] workspace = true`. CI runs clippy with
 # -D warnings, so a warning here fails the build just like a deny.
+[workspace.dependencies]
+mesher-workflow-kit = { path = "crates/mesher-workflow-kit" }
+# RunInfo.settings and workflow.settings arrive in mesher-sdk 0.7.0. Until it
+# is on crates.io, the commit of its pull request (meshersh/mesher-sdks#23);
+# deny.toml allows that source. Swap to `mesher-sdk = "0.7"` before merging.
+mesher-sdk = { git = "https://github.com/meshersh/mesher-sdks", rev = "aee845c68485b0037fb09b4cbb4076d99326241e" }
+# The package rules mesher and the catalog run, for the tests.
+mesher-manifest = { git = "https://github.com/meshersh/mesher-sdks", rev = "aee845c68485b0037fb09b4cbb4076d99326241e", features = ["package"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The workflows ship as small wasm32-wasip2 components.
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+
 [workspace.lints.rust]
 missing_docs = "warn"
 missing_debug_implementations = "warn"

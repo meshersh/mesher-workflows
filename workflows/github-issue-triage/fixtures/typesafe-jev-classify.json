@@ -1,0 +1,16 @@
+{
+  "choice": "bug",
+  "confidence": 0.93,
+  "probabilities": {
+    "bug": 0.93,
+    "feature": 0.03,
+    "question": 0.02,
+    "docs": 0.01,
+    "chore": 0.01
+  },
+  "model": "jev-1.14.0",
+  "usage": {
+    "inputTokens": 120,
+    "outputTokens": 1
+  }
+}

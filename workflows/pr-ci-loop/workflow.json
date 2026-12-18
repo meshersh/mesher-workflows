@@ -1,0 +1,121 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-workflow/v1.json",
+  "manifestVersion": 1,
+  "name": "pr-ci-loop",
+  "manifest": "manifest.json",
+  "title": "CI failure → back to the agent",
+  "summary": "When CI fails on a pull request, read the logs, re-run flaky jobs, and hand a real failure back to the AgentRQ agent that opened it.",
+  "readme": "README.md",
+  "icon": "icon.svg",
+  "group": "software",
+  "category": "developer-tools",
+  "connectors": [
+    {
+      "name": "github-actions",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Reads the failed jobs' logs and re-runs flaky ones"
+    },
+    {
+      "name": "github",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Reads the pull request and comments on it"
+    },
+    {
+      "name": "agentrq",
+      "repo": "agentrq/agentrq",
+      "why": "Follows up on the agent's task, or creates one"
+    },
+    {
+      "choice": "decide",
+      "setting": "/decide/provider",
+      "why": "Classifies the failure as flaky, infra or real",
+      "options": [
+        {
+          "name": "typesafe-jev",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai-decisions",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    },
+    {
+      "choice": "llm",
+      "setting": "/llm/provider",
+      "why": "Explains the failure",
+      "options": [
+        {
+          "name": "anthropic",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex-key",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "hook": "github",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "ci.failed"
+      ]
+    },
+    {
+      "hook": "buildkite",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "build.failed"
+      ],
+      "optional": true
+    },
+    {
+      "hook": "circleci",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "workflow.failed"
+      ],
+      "optional": true
+    }
+  ],
+  "schedules": [],
+  "settingsExample": {
+    "llm": {
+      "provider": "anthropic"
+    },
+    "decide": {
+      "provider": "typesafe-jev"
+    },
+    "repos": {
+      "acme/api": {
+        "workspaceId": "<AgentRQ workspace id>"
+      }
+    },
+    "maxReruns": 1
+  },
+  "examples": [
+    {
+      "title": "A failed Actions run on a pull request",
+      "input": "examples/ci-failed.json"
+    },
+    {
+      "title": "A failed Buildkite build",
+      "input": "examples/buildkite-build-failed.json"
+    },
+    {
+      "title": "A failed CircleCI workflow",
+      "input": "examples/circleci-workflow-failed.json"
+    }
+  ]
+}

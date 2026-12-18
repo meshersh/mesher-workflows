@@ -1,0 +1,14 @@
+{
+  "choice": "real",
+  "confidence": 0.88,
+  "probabilities": {
+    "flaky": 0.07,
+    "infra": 0.05,
+    "real": 0.88
+  },
+  "model": "jev-1.14.0",
+  "usage": {
+    "inputTokens": 400,
+    "outputTokens": 1
+  }
+}

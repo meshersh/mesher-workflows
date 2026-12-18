@@ -1,0 +1,227 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "spec-to-agentrq",
+  "group": "productivity",
+  "category": "project-management",
+  "title": "Spec → AgentRQ project",
+  "version": "0.1.0",
+  "description": "Turns a spec (text, or a Pano doc) into an AgentRQ project with milestones and issues, links their blockers, and dispatches the issues nothing blocks to an agent workspace. Optionally waits for a person to approve the plan first.",
+  "workflow": {
+    "start": "start",
+    "input": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The spec, as markdown or plain text"
+        },
+        "panoDocId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Read the spec from this Pano doc instead"
+        },
+        "title": {
+          "type": "string",
+          "description": "A name for the project; the model picks one when it is left out"
+        },
+        "review": {
+          "type": "boolean",
+          "description": "Wait for the event approve before creating anything; /review/required when left out"
+        }
+      },
+      "additionalProperties": false
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "llm": {
+          "type": "object",
+          "description": "The model that plans the spec",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "anthropic",
+                "openai",
+                "google-vertex-key",
+                "google-vertex"
+              ],
+              "default": "anthropic",
+              "description": "The model connector"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "agentrq": {
+          "type": "object",
+          "properties": {
+            "teamId": {
+              "type": "string",
+              "description": "The AgentRQ team the project goes in, needed only when the account has more than one"
+            }
+          },
+          "additionalProperties": false
+        },
+        "dispatch": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "description": "The AgentRQ workspace whose agent gets the issues nothing blocks"
+            },
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Dispatch issues at all; off files the plan only"
+            }
+          },
+          "additionalProperties": false
+        },
+        "review": {
+          "type": "object",
+          "properties": {
+            "required": {
+              "type": "boolean",
+              "default": false,
+              "description": "Wait for the event approve before creating anything"
+            },
+            "timeoutMinutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 55,
+              "default": 45,
+              "description": "How long to wait for approval; a run lasts at most an hour"
+            }
+          },
+          "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "maxBytes": {
+              "type": "integer",
+              "minimum": 1000,
+              "default": 200000,
+              "description": "The most bytes of the spec the model reads"
+            },
+            "maxIssues": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 20,
+              "description": "The most issues a plan files"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "uses": [
+      "agentrq",
+      "anthropic",
+      "openai",
+      "google-vertex-key",
+      "google-vertex"
+    ],
+    "steps": [
+      {
+        "name": "start",
+        "title": "Read the spec",
+        "description": "Sends the spec to the model to plan, or reads it from Pano first",
+        "ok": [
+          "draft",
+          "planned"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "draft",
+        "title": "Plan the Pano spec",
+        "description": "Sends the Pano doc's markdown to the model to plan",
+        "ok": [
+          "planned"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "planned",
+        "title": "Check the plan",
+        "description": "Keeps the plan within the limits, then waits for approval or creates the project",
+        "ok": [
+          "approved",
+          "apply",
+          "resume"
+        ],
+        "err": [
+          "rejected",
+          "op_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "approved",
+        "title": "Approval",
+        "description": "Creates the project once the plan is approved, or stops when it is turned down",
+        "ok": [
+          "apply",
+          "resume"
+        ],
+        "err": [
+          "op_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "rejected",
+        "title": "No approval",
+        "description": "Ends the run when no approval came in time"
+      },
+      {
+        "name": "apply",
+        "title": "File the plan",
+        "description": "Notes what the last AgentRQ call made, then makes the next: milestones, issues, blockers, dispatches",
+        "ok": [
+          "apply",
+          "resume"
+        ],
+        "err": [
+          "op_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "op_failed",
+        "title": "A call failed",
+        "description": "Stops when the project could not be made; otherwise notes the failure and goes on",
+        "ok": [
+          "apply",
+          "resume"
+        ],
+        "err": [
+          "op_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "resume",
+        "title": "Resume",
+        "description": "Goes on dispatching after a minute's pause for AgentRQ's limit of 10 new tasks a minute",
+        "ok": [
+          "apply"
+        ],
+        "err": [
+          "op_failed"
+        ],
+        "retries": 1
+      }
+    ]
+  }
+}

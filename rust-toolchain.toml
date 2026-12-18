@@ -4,3 +4,5 @@ profile = "minimal"
 # llvm-tools is for cargo llvm-cov, which the coverage gate uses
 # (scripts/ci.sh coverage).
 components = ["rustfmt", "clippy", "llvm-tools"]
+# wasm32-wasip2 is what a workflow builds for (scripts/ci.sh build).
+targets = ["wasm32-wasip2"]

@@ -71,7 +71,7 @@ jobs:
           node-version: "22"
       - run: scripts/ci.sh coverage
 
-  # The coverage gate's own tests.
+  # The tests of the coverage gate and the package check.
   node:
     runs-on: ubuntu-24.04
     steps:
@@ -80,3 +80,25 @@ jobs:
         with:
           node-version: "22"
       - run: scripts/ci.sh node
+
+  # The workflow packages, as an import checks them: mesher-workflows.json,
+  # every package's rules, and the events of the hooks they trigger on.
+  # Then every workflow built as a wasm32-wasip2 component.
+  packages-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: meshersh/mesher-hooks
+          path: .mesher-hooks
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: wasm
+      - run: scripts/ci.sh packages build
+        env:
+          MESHER_HOOKS_DIR: .mesher-hooks

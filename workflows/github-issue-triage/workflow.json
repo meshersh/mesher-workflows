@@ -1,0 +1,100 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-workflow/v1.json",
+  "manifestVersion": 1,
+  "name": "github-issue-triage",
+  "manifest": "manifest.json",
+  "title": "GitHub issue triage → AgentRQ",
+  "summary": "Every new GitHub issue is classified and given a severity, checked against AgentRQ for duplicates and filed there; serious bugs go straight to the repository's agent, and the issue gets a comment and labels.",
+  "readme": "README.md",
+  "icon": "icon.svg",
+  "group": "software",
+  "category": "developer-tools",
+  "connectors": [
+    {
+      "name": "github",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Comments on and labels the GitHub issue"
+    },
+    {
+      "name": "agentrq",
+      "repo": "agentrq/agentrq",
+      "why": "Searches for duplicates, files the issue and dispatches bugs to an agent"
+    },
+    {
+      "choice": "decide",
+      "setting": "/decide/provider",
+      "why": "Classifies the issue and scores its severity",
+      "options": [
+        {
+          "name": "typesafe-jev",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai-decisions",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    },
+    {
+      "choice": "llm",
+      "setting": "/llm/provider",
+      "why": "Checks the duplicates and writes the AgentRQ issue",
+      "options": [
+        {
+          "name": "anthropic",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex-key",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "hook": "github",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "issue.opened",
+        "issue.reopened"
+      ]
+    }
+  ],
+  "schedules": [],
+  "settingsExample": {
+    "repos": {
+      "acme/api": {
+        "projectId": "<AgentRQ project id>",
+        "workspaceId": "<AgentRQ workspace id>"
+      }
+    },
+    "decide": {
+      "provider": "typesafe-jev"
+    },
+    "llm": {
+      "provider": "anthropic"
+    },
+    "triage": {
+      "dispatchAt": "high"
+    }
+  },
+  "examples": [
+    {
+      "title": "A new bug report",
+      "input": "examples/issue-opened.json"
+    },
+    {
+      "title": "A reopened issue",
+      "input": "examples/issue-reopened.json"
+    }
+  ]
+}

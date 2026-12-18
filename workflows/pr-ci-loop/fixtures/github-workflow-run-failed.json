@@ -1,0 +1,61 @@
+{
+  "action": "completed",
+  "workflow_run": {
+    "id": 9876543210,
+    "name": "CI",
+    "display_title": "Add team invites (0kGogHmaqvZ)",
+    "event": "pull_request",
+    "status": "completed",
+    "conclusion": "failure",
+    "head_branch": "0kGogHmaqvZ/team-invites",
+    "head_sha": "5c9201cf0000a1b2c3d4e5f60718293a4b5c6d7e",
+    "run_number": 118,
+    "run_attempt": 1,
+    "html_url": "https://github.com/octocat/Hello-World/actions/runs/9876543210",
+    "pull_requests": [
+      {
+        "id": 1,
+        "number": 1347,
+        "url": "https://api.github.com/repos/octocat/Hello-World/pulls/1347",
+        "head": {
+          "ref": "0kGogHmaqvZ/team-invites",
+          "sha": "5c9201cf0000a1b2c3d4e5f60718293a4b5c6d7e",
+          "repo": {
+            "id": 42,
+            "name": "Hello-World",
+            "url": "https://api.github.com/repos/octocat/Hello-World"
+          }
+        },
+        "base": {
+          "ref": "main",
+          "sha": "0000000000000000000000000000000000000000",
+          "repo": {
+            "id": 42,
+            "name": "Hello-World",
+            "url": "https://api.github.com/repos/octocat/Hello-World"
+          }
+        }
+      }
+    ],
+    "head_commit": {
+      "id": "5c9201cf0000a1b2c3d4e5f60718293a4b5c6d7e",
+      "message": "Add invites table\n\nbody",
+      "author": {
+        "name": "Ada"
+      }
+    }
+  },
+  "repository": {
+    "id": 42,
+    "name": "Hello-World",
+    "full_name": "octocat/Hello-World",
+    "owner": {
+      "login": "octocat"
+    },
+    "html_url": "https://github.com/octocat/Hello-World"
+  },
+  "sender": {
+    "login": "octocat",
+    "id": 1
+  }
+}

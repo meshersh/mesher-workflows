@@ -6,7 +6,7 @@ Every pull request must pass these checks, and a push to `main` runs them
 again. Run any of them locally with the same command CI uses:
 
 ```sh
-scripts/ci.sh                 # notice fmt clippy test doc coverage node
+scripts/ci.sh                 # notice fmt clippy test doc coverage node packages
 scripts/ci.sh clippy coverage # only those jobs
 scripts/ci.sh deny            # licence review
 ```
@@ -19,11 +19,17 @@ scripts/ci.sh deny            # licence review
 | test     | `cargo test` on the whole workspace. |
 | doc      | `cargo doc` with warnings as errors, so a broken intra-doc link fails. |
 | coverage | 100% of lines, functions and regions under `cargo llvm-cov` (`scripts/check-coverage.mjs`). |
-| node     | The coverage gate's own tests (`test/`). |
+| node     | The tests of the coverage gate and the package check (`test/`). |
+| packages | Every workflow package passes the package rules, and its hooks send the events it triggers on (`scripts/check-packages.mjs`; needs a mesher-hooks checkout at `MESHER_HOOKS_DIR` or `../mesher-hooks`). |
+| build    | Every workflow builds as a `wasm32-wasip2` component, into `dist/<name>.wasm` (`BUILD_WORKFLOWS` picks some). |
 | deny     | `cargo deny check` (`deny.toml`): advisories, licences, bans and sources. It also runs weekly. |
 
 You need `rustup` (the toolchain comes from `rust-toolchain.toml`), node 22,
 `cargo install --locked cargo-llvm-cov` and `cargo install --locked cargo-deny`.
+
+## New workflows
+
+See [docs/authoring.md](docs/authoring.md).
 
 ## New crates
 
