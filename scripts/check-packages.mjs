@@ -7,6 +7,7 @@
  * Checks every workflow package the index lists, as an import would:
  *
  *   node scripts/check-packages.mjs [--hooks <mesher-hooks checkout>]
+ *                                   [--connectors <mesher-connectors checkout>]
  *
  * The rules are the package rules of the spec (workflow.json, §2), which
  * mesher-manifest's `validate_package` also runs (see
@@ -31,11 +32,21 @@
  * JSON Schemas are checked with a small validator that knows the keywords
  * these packages use and refuses any other, so a schema never passes
  * unchecked.
+ *
+ * Then every package goes through the workflows catalog builder itself:
+ * mesher-connectors' `readWorkflow` (scripts/build-workflows-catalog.mjs,
+ * with its catalog-rules.mjs and workflow-rules.mjs), from a checkout of
+ * that repository, against its catalog.json and hooks-catalog.json. It
+ * reads this working tree where it would read the release tag, and is
+ * given a release with the assets the release workflow publishes, so what
+ * fails here is what would keep the package out of the catalog: a manifest
+ * with no data: icon or no instructions, a connector or hook event the
+ * catalogs do not list, and every package rule again.
  */
 
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 export const BUILT_IN_CONNECTORS = ['cron', 'workflows', 'time', 'math', 'hash', 'strings', 'slices', 'manage']
 export const MAX_CONNECTORS = 32
@@ -465,16 +476,100 @@ export function checkRepository(root, { hooksDir }) {
   return problems
 }
 
-/** The command line: `--hooks <dir>`, else MESHER_HOOKS_DIR, else ../mesher-hooks. */
-export function main(argv, env, root, log = console.log) {
-  const at = argv.indexOf('--hooks')
-  const hooksDir = resolve(root, at >= 0 ? argv[at + 1] : (env.MESHER_HOOKS_DIR ?? '../mesher-hooks'))
+/** The repository the catalog builder is shown, by the name it reads files under. */
+export const REPO = { fullName: 'meshersh/mesher-workflows', defaultBranch: 'main' }
+
+/**
+ * Fetchers for the catalog builder that read the working tree at `root`
+ * for any ref of `REPO`, and answer every package's tag with a release
+ * that has the `<name>.wasm` and `<name>.wasm.sha256` assets release.yml
+ * publishes. `versions` maps a package name to its manifest's version.
+ */
+export function localFetchers(root, versions) {
+  const raw = `https://raw.githubusercontent.com/${REPO.fullName}/`
+  const api = `https://api.github.com/repos/${REPO.fullName}/`
+  const read = (url) => {
+    if (!url.startsWith(raw)) return null
+    const rest = url.slice(raw.length)
+    const path = rest.startsWith('refs/tags/') ? rest.split('/').slice(3) : rest.split('/').slice(1)
+    const file = join(root, ...path.map(decodeURIComponent))
+    return existsSync(file) ? readFileSync(file) : null
+  }
+  const fetchJson = async (url) => {
+    const prefix = `${api}git/matching-refs/tags/`
+    if (url.startsWith(prefix)) {
+      const name = url.slice(prefix.length).replace(/-v$/, '')
+      return versions.has(name) ? [{ ref: `refs/tags/${name}-v${versions.get(name)}` }] : []
+    }
+    const tag = decodeURIComponent(url.slice(`${api}releases/tags/`.length))
+    const name = tag.replace(/-v[^-]*$/, '')
+    const assets = [
+      { name: `${name}.wasm`, size: 1, digest: 'sha256:local' },
+      { name: `${name}.wasm.sha256`, size: 1, digest: 'sha256:local' },
+    ]
+    return { tag_name: tag, published_at: '', prerelease: false, assets }
+  }
+  return {
+    fetchJson,
+    fetchText: async (url) => read(url)?.toString('utf8') ?? null,
+    fetchBytes: async (url) => read(url),
+  }
+}
+
+/**
+ * Every violation the workflows catalog builder of the mesher-connectors
+ * checkout at `connectorsDir` finds in the packages at `root`: what would
+ * leave a package out of `workflows-catalog.json` once it is released.
+ */
+export async function checkCatalog(root, { connectorsDir }) {
+  const file = join(root, 'mesher-workflows.json')
+  const builderFile = join(connectorsDir, 'scripts', 'build-workflows-catalog.mjs')
+  if (!existsSync(builderFile)) {
+    return [violation(file, '', 'catalog-builder', `no mesher-connectors checkout at ${connectorsDir}: set MESHER_CONNECTORS_DIR or --connectors`)]
+  }
+  const builder = await import(pathToFileURL(builderFile).href)
+  const rules = await import(pathToFileURL(join(connectorsDir, 'scripts', 'workflow-rules.mjs')).href)
+  const catalogs = {
+    connectors: builder.connectorIndex(JSON.parse(readFileSync(join(connectorsDir, 'catalog.json'), 'utf8'))),
+    hooks: builder.hookIndex(JSON.parse(readFileSync(join(connectorsDir, 'hooks-catalog.json'), 'utf8'))),
+  }
+  const index = rules.parseWorkflowIndex(readFileSync(file, 'utf8'))
+  if (!index.ok) return index.violations.map((found) => violation(file, '', found.rule, rules.describeViolation(found)))
+  const versions = new Map()
+  for (const path of index.workflows) {
+    const pkg = JSON.parse(readFileSync(join(root, path), 'utf8'))
+    const manifest = JSON.parse(readFileSync(join(root, dirname(path), pkg.manifest), 'utf8'))
+    versions.set(pkg.name, manifest.version)
+  }
+  const fetchers = localFetchers(root, versions)
+  const problems = []
+  for (const path of index.workflows) {
+    const read = await builder.readWorkflow(REPO, path, fetchers, catalogs)
+    if (read.ok) continue
+    for (const found of read.violations) problems.push(violation(join(root, path), '', `catalog ${found.rule}`, rules.describeViolation(found)))
+  }
+  return problems
+}
+
+/**
+ * The command line: `--hooks <dir>`, else MESHER_HOOKS_DIR, else
+ * ../mesher-hooks; `--connectors <dir>`, else MESHER_CONNECTORS_DIR, else
+ * ../mesher-connectors.
+ */
+export async function main(argv, env, root, log = console.log) {
+  const option = (flag, name, fallback) => {
+    const at = argv.indexOf(flag)
+    return resolve(root, at >= 0 ? argv[at + 1] : (env[name] ?? fallback))
+  }
+  const hooksDir = option('--hooks', 'MESHER_HOOKS_DIR', '../mesher-hooks')
+  const connectorsDir = option('--connectors', 'MESHER_CONNECTORS_DIR', '../mesher-connectors')
   const problems = checkRepository(root, { hooksDir })
+  if (problems.length === 0) problems.push(...(await checkCatalog(root, { connectorsDir })))
   for (const p of problems) log(`${p.file}${p.path ? ` ${p.path}` : ''}: [${p.rule}] ${p.message}`)
   log(problems.length === 0 ? 'check-packages: every package passes.' : `check-packages: ${problems.length} problems.`)
   return problems.length === 0 ? 0 : 1
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = main(process.argv.slice(2), process.env, resolve(dirname(fileURLToPath(import.meta.url)), '..'))
+  process.exitCode = await main(process.argv.slice(2), process.env, resolve(dirname(fileURLToPath(import.meta.url)), '..'))
 }

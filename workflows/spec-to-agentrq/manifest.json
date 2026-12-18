@@ -6,8 +6,10 @@
   "group": "productivity",
   "category": "project-management",
   "title": "Spec → AgentRQ project",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "icons": [{"mimeType":"image/svg+xml","sizes":["any"],"src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI2IiBmaWxsPSIjNGY0NmU1Ii8+PHBhdGggZD0iTTcgNWg3bDMgM3YxMUg3eiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik05LjUgMTFoNU05LjUgMTRoNU05LjUgMTdoMyIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+Cg=="}],
   "description": "Turns a spec (text, or a Pano doc) into an AgentRQ project with milestones and issues, links their blockers, and dispatches the issues nothing blocks to an agent workspace. Optionally waits for a person to approve the plan first.",
+  "instructions": "Call startRun with {\"spec\": \"<markdown>\"} or {\"panoDocId\": \"<Pano doc id>\"}, and optionally a title. When review is on, the run waits: show the person the plan from getRun, and call sendEvent with approve to create it, or cancelRun to drop it.",
   "workflow": {
     "start": "start",
     "input": {

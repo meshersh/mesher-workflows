@@ -6,8 +6,10 @@
   "group": "software",
   "category": "developer-tools",
   "title": "Daily dev digest",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "icons": [{"mimeType":"image/svg+xml","sizes":["any"],"src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI2IiBmaWxsPSIjMGU3NDkwIi8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxNCIgcj0iMy4yIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS42Ii8+PHBhdGggZD0iTTUgMTguNWgxNE0xMiA2djIuMk02LjYgOC42bDEuNSAxLjVNMTcuNCA4LjZsLTEuNSAxLjUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo="}],
   "description": "Each weekday morning: what your AgentRQ agents shipped, what is blocked, what waits on you, pull requests to review, failing CI and new Sentry errors, written up as a Pano doc, with a task for you when something needs you and an optional Discord or Gmail copy.",
+  "instructions": "Its schedule runs it each weekday morning. To run it now, call startRun with {} (or {\"lookbackHours\": 48} to read further back). getRun reads its progress; the finished run's docId is the Pano doc it wrote.",
   "workflow": {
     "start": "start",
     "input": {

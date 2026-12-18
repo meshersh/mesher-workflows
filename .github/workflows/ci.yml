@@ -82,7 +82,8 @@ jobs:
       - run: scripts/ci.sh node
 
   # The workflow packages, as an import checks them: mesher-workflows.json,
-  # every package's rules, and the events of the hooks they trigger on.
+  # every package's rules, and the events of the hooks they trigger on; then
+  # as the workflows catalog builder (mesher-connectors) reads them.
   # Then every workflow built as a wasm32-wasip2 component.
   packages-build:
     runs-on: ubuntu-24.04
@@ -92,6 +93,10 @@ jobs:
         with:
           repository: meshersh/mesher-hooks
           path: .mesher-hooks
+      - uses: actions/checkout@v7
+        with:
+          repository: meshersh/mesher-connectors
+          path: .mesher-connectors
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -102,3 +107,4 @@ jobs:
       - run: scripts/ci.sh packages build
         env:
           MESHER_HOOKS_DIR: .mesher-hooks
+          MESHER_CONNECTORS_DIR: .mesher-connectors

@@ -24,6 +24,7 @@
 //! - [`remote`]: the answer of a remote MCP tool, as text or structured
 //!   content.
 //! - [`text`]: cutting logs and diffs to `/limits/maxBytes`.
+//! - [`icon`]: a manifest's `icons`, from the package's `icon.svg`.
 //! - [`testing`]: a [`Step`](mesher_sdk::workflow::Step) for a unit test.
 //!
 //! ```
@@ -39,6 +40,7 @@ mod call;
 pub mod clock;
 pub mod decide;
 pub mod github;
+pub mod icon;
 pub mod llm;
 pub mod notify;
 pub mod remote;

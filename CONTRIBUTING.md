@@ -20,7 +20,7 @@ scripts/ci.sh deny            # licence review
 | doc      | `cargo doc` with warnings as errors, so a broken intra-doc link fails. |
 | coverage | 100% of lines, functions and regions under `cargo llvm-cov` (`scripts/check-coverage.mjs`). |
 | node     | The tests of the coverage gate and the package check (`test/`). |
-| packages | Every workflow package passes the package rules, and its hooks send the events it triggers on (`scripts/check-packages.mjs`; needs a mesher-hooks checkout at `MESHER_HOOKS_DIR` or `../mesher-hooks`). |
+| packages | Every workflow package passes the package rules, and its hooks send the events it triggers on (`scripts/check-packages.mjs`; then the workflows catalog builder's own rules; needs a mesher-hooks checkout at `MESHER_HOOKS_DIR` or `../mesher-hooks`, and a mesher-connectors checkout at `MESHER_CONNECTORS_DIR` or `../mesher-connectors`). |
 | build    | Every workflow builds as a `wasm32-wasip2` component, into `dist/<name>.wasm` (`BUILD_WORKFLOWS` picks some). |
 | deny     | `cargo deny check` (`deny.toml`): advisories, licences, bans and sources. It also runs weekly. |
 

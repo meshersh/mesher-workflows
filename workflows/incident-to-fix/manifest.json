@@ -6,8 +6,10 @@
   "group": "software",
   "category": "developer-tools",
   "title": "Incident → AgentRQ fix",
-  "version": "0.1.1",
+  "version": "0.1.2",
+  "icons": [{"mimeType":"image/svg+xml","sizes":["any"],"src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI2IiBmaWxsPSIjYjkxYzFjIi8+PHBhdGggZD0iTTEyIDQuNWw3LjUgMTNoLTE1eiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMiA5LjV2NCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxNS42IiByPSIxIiBmaWxsPSIjZmZmIi8+PC9zdmc+Cg=="}],
   "description": "When Sentry, Datadog, Alertmanager or PagerDuty alerts, files it in AgentRQ once: scored, with a root-cause hypothesis (from the Sentry event when there is one), as an urgent or high issue dispatched to the service's agents and posted to Discord.",
+  "instructions": "The sentry, datadog, alertmanager and pagerduty hooks start it on an alert. To file one by hand, call startRun with {\"event\", \"payload\"} as the hook would pass them (for example sentry issue.created with Sentry's webhook body). The same incident is filed once; read the outcome with getRun.",
   "workflow": {
     "start": "start",
     "input": {
