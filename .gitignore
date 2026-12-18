@@ -1,0 +1,3 @@
+# Local agent config
+.mcp.json
+.claude/settings.local.json
