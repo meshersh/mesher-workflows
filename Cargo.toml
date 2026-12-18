@@ -21,12 +21,10 @@ homepage = "https://mesher.sh"
 # -D warnings, so a warning here fails the build just like a deny.
 [workspace.dependencies]
 mesher-workflow-kit = { path = "crates/mesher-workflow-kit" }
-# RunInfo.settings and workflow.settings arrive in mesher-sdk 0.7.0. Until it
-# is on crates.io, the commit of its pull request (meshersh/mesher-sdks#23);
-# deny.toml allows that source. Swap to `mesher-sdk = "0.7"` before merging.
-mesher-sdk = { git = "https://github.com/meshersh/mesher-sdks", rev = "aee845c68485b0037fb09b4cbb4076d99326241e" }
+# RunInfo.settings and workflow.settings arrived in mesher-sdk 0.7.0.
+mesher-sdk = "0.7"
 # The package rules mesher and the catalog run, for the tests.
-mesher-manifest = { git = "https://github.com/meshersh/mesher-sdks", rev = "aee845c68485b0037fb09b4cbb4076d99326241e", features = ["package"] }
+mesher-manifest = { version = "0.7", features = ["package"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

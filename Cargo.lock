@@ -418,7 +418,8 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 [[package]]
 name = "mesher-manifest"
 version = "0.7.0"
-source = "git+https://github.com/meshersh/mesher-sdks?rev=aee845c68485b0037fb09b4cbb4076d99326241e#aee845c68485b0037fb09b4cbb4076d99326241e"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e005c9c1d3822452cd5b147ced879c0080401a7c8552e54870d18131e4275ef7"
 dependencies = [
  "base64",
  "jiff",
@@ -435,7 +436,8 @@ dependencies = [
 [[package]]
 name = "mesher-sdk"
 version = "0.7.0"
-source = "git+https://github.com/meshersh/mesher-sdks?rev=aee845c68485b0037fb09b4cbb4076d99326241e#aee845c68485b0037fb09b4cbb4076d99326241e"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "190ea8d830ca8b8a9277e96320cb155b3ff8d5c03dd1c8f0b6f3ba3a0bf409f0"
 dependencies = [
  "mesher-manifest",
  "mesher-sdk-macros",
@@ -449,7 +451,8 @@ dependencies = [
 [[package]]
 name = "mesher-sdk-macros"
 version = "0.7.0"
-source = "git+https://github.com/meshersh/mesher-sdks?rev=aee845c68485b0037fb09b4cbb4076d99326241e#aee845c68485b0037fb09b4cbb4076d99326241e"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "813506db7c38dd00bb05904850233247af445a9ae075ae6cd30ae3f0541570a6"
 dependencies = [
  "mesher-manifest",
  "serde-saphyr",
