@@ -1,0 +1,105 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-workflow/v1.json",
+  "manifestVersion": 1,
+  "name": "daily-dev-digest",
+  "manifest": "manifest.json",
+  "title": "Daily dev digest",
+  "summary": "Each weekday morning: what shipped, what is blocked, what waits on you, pull requests to review, failing CI and new errors, as a Pano doc, plus a task for you when something needs you.",
+  "readme": "README.md",
+  "icon": "icon.svg",
+  "group": "software",
+  "category": "developer-tools",
+  "connectors": [
+    {
+      "name": "agentrq",
+      "repo": "agentrq/agentrq",
+      "why": "Reads task changes, tasks awaiting you and ongoing and blocked issues; saves the digest and creates your task"
+    },
+    {
+      "name": "github",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Lists each repository's open pull requests",
+      "optional": true
+    },
+    {
+      "name": "github-actions",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Lists each repository's latest workflow runs, to find failing CI",
+      "optional": true
+    },
+    {
+      "name": "sentry",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Lists the new unresolved errors",
+      "optional": true
+    },
+    {
+      "name": "discord",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Posts a copy of the digest",
+      "optional": true
+    },
+    {
+      "name": "google-gmail",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Emails a copy of the digest",
+      "optional": true
+    },
+    {
+      "choice": "llm",
+      "setting": "/llm/provider",
+      "why": "Writes the digest",
+      "options": [
+        {
+          "name": "anthropic",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex-key",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    }
+  ],
+  "triggers": [],
+  "schedules": [
+    {
+      "title": "Weekday mornings at 09:00",
+      "schedule": "0 9 * * mon-fri",
+      "timeZone": "UTC",
+      "input": {}
+    }
+  ],
+  "settingsExample": {
+    "llm": {
+      "provider": "anthropic"
+    },
+    "agentrq": {
+      "workspaceId": "<AgentRQ workspace id>"
+    },
+    "repos": {
+      "acme/api": {}
+    },
+    "digest": {
+      "timeZone": "UTC"
+    }
+  },
+  "examples": [
+    {
+      "title": "This morning's digest",
+      "input": "examples/morning.json"
+    },
+    {
+      "title": "The last week",
+      "input": "examples/last-week.json"
+    }
+  ]
+}

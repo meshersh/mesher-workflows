@@ -14,6 +14,10 @@ then lists the sign-ins left to do.
 | [**Spec → AgentRQ project**](workflows/spec-to-agentrq) (`spec-to-agentrq`) | Plans a spec (inline or a Pano doc) into an AgentRQ project: milestones, issues, blockers. Then hands the unblocked issues to an agent workspace, after your review if you want one. | manual | agentrq, an LLM |
 | [**GitHub issue triage → AgentRQ**](workflows/github-issue-triage) (`github-issue-triage`) | Classifies and scores every new GitHub issue and checks for duplicates. Files it in AgentRQ and sends serious bugs straight to an agent. Comments on and labels the issue. | github `issue.opened`, `issue.reopened` | github, agentrq, a decision model, an LLM |
 | [**CI failure → back to the agent**](workflows/pr-ci-loop) (`pr-ci-loop`) | Reads the failed jobs' logs and re-runs flaky ones. A real failure goes back to the AgentRQ agent that opened the pull request as a diagnosis, plus a comment on the pull request. | github `ci.failed`; buildkite `build.failed`, circleci `workflow.failed` (optional) | github-actions, github, agentrq, a decision model, an LLM |
+| [**Pull request review**](workflows/pr-review) (`pr-review`) | One or two models review the diff. A decision model drops each finding the diff does not support, and the rest are posted as one review. Blocking findings go back to the AgentRQ task named in the pull request. | github `pr.opened`, `pr.review_requested` | github, agentrq, a decision model, one or two LLMs |
+| [**Incident → AgentRQ fix**](workflows/incident-to-fix) (`incident-to-fix`) | Normalises an alert and skips it if it is already open in AgentRQ. Otherwise it scores the alert and writes a root-cause hypothesis, using the Sentry event when there is one. It files the alert as an urgent or high issue, dispatches it to the service's workspace and posts it to Discord. | sentry `issue.created`, `issue.regressed`, `issue.escalating`; datadog `monitor.triggered`, alertmanager `alert.firing`, pagerduty `incident.triggered` (optional) | agentrq, sentry, discord, a decision model, an LLM |
+| [**Release notes**](workflows/release-notes) (`release-notes`) | Groups the pull requests merged since the previous release into notes. Saves them to Pano, asks the docs workspace to publish the changelog, and announces the release on Discord. | github `release.published`; manual `{repo, tag}` | github, agentrq, discord, an LLM |
+| [**Daily dev digest**](workflows/daily-dev-digest) (`daily-dev-digest`) | Each weekday morning: what shipped, what is blocked, what waits on you, pull requests to review, failing CI and new errors. Saved as a Pano doc, with a task for you ("N things need you") and an optional Discord or Gmail copy. | schedule `0 9 * * mon-fri` (time zone set at import) | agentrq, github, github-actions, sentry, discord, google-gmail, an LLM |
 
 The LLM is your pick of `anthropic`, `openai`, `google-vertex-key` or
 `google-vertex`. The decision model is `typesafe-jev` or `openai-decisions`.
@@ -79,10 +83,15 @@ fixed:
 |-----|-------------|--------|
 | No connector reads Buildkite or CircleCI logs or re-runs their builds. | `pr-ci-loop` diagnoses those failures from the webhook alone. | mesher-connectors |
 | The GitHub MCP server re-runs a run's failed jobs, not one job. | `pr-ci-loop` re-runs every failed job of the run. | github-mcp-server (upstream) |
-| No tool edits a release's body. | A release-notes workflow cannot write its notes. | mesher-connectors |
-| `issue create`'s `description`, `priority` and `milestoneId` are not in AgentRQ's `help`. | `spec-to-agentrq` and `github-issue-triage` send them as the web app does. | agentrq |
+| No tool edits a release's body (checked against github-mcp-server, December 2026). | `release-notes` leaves the release body as it is. The notes go to Pano, the docs workspace and Discord. | mesher-connectors (or github-mcp-server upstream) |
+| `issue create`'s `description`, `priority` and `milestoneId`, and `issue search`'s `status` and `blocked` filters, are in AgentRQ's closed code and not in its `help`. | `spec-to-agentrq`, `github-issue-triage`, `incident-to-fix` and `daily-dev-digest` send them as the web app does. | agentrq |
 | A workflow's `uses` lists every option of a choice. | mesher must not refuse a run because an option that was not chosen is not installed. | mesher |
 | mesher-sdk 0.7.0 (workflow settings and the package rules) is not on crates.io yet. | The workspace pins a git commit of mesher-sdks. | mesher-sdks (release) |
+| A package's choice installs one option. | `pr-review`'s second reviewer (`/review/providers`) has to be installed by hand. | mesher-sdks (package format) and mesher (import) |
+| A run has no fan-in: no step sees the answers of calls made together. | Reads and actions that could run in parallel run one after the other. | mesher-sdk and mesher (a join step) |
+| A scheduled run does not know its schedule's time zone. | `daily-dev-digest` takes its date's time zone from `/digest/timeZone`, which has to be kept the same as the schedule's. | mesher (the schedule's time zone in the run) |
+| mesher-hooks has no fixtures for github `pr.opened`, `pr.review_requested` or `release.published`, sentry `issue.created`, datadog `monitor.triggered`, or a whole PagerDuty V3 webhook. | The fixtures here are derived from the hooks' own samples and docs. | mesher-hooks |
+| `pano save` answers no absolute URL. | Links to a Pano doc are relative (`/pano/<id>`): they work inside AgentRQ, not in Discord or email. | agentrq |
 
 ## Contributing
 

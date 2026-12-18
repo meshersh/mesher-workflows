@@ -1,0 +1,32 @@
+{
+  "id": "msg_fixture",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "",
+  "json": {
+    "summary": "Adds team membership on accept, but the expiry check moved after the invite is marked used.",
+    "findings": [
+      {
+        "file": "src/invites.rs",
+        "line": 44,
+        "severity": "blocking",
+        "title": "Expired invites are marked used before the expiry check",
+        "detail": "`mark_used` now runs before `expires_at` is checked, so an expired token burns the invite and still returns Gone only afterwards. Move the check back above `mark_used`."
+      },
+      {
+        "file": "src/invites.rs",
+        "line": 47,
+        "severity": "major",
+        "title": "unwrap on a missing team panics",
+        "detail": "`db.team(..).unwrap()` panics when the team was deleted; return an error instead."
+      },
+      {
+        "file": "src/billing.rs",
+        "line": 12,
+        "severity": "minor",
+        "title": "Seat count is not updated",
+        "detail": "Adding a member should bump the seat count."
+      }
+    ]
+  }
+}

@@ -1,0 +1,226 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "daily-dev-digest",
+  "group": "software",
+  "category": "developer-tools",
+  "title": "Daily dev digest",
+  "version": "0.1.0",
+  "description": "Each weekday morning: what your AgentRQ agents shipped, what is blocked, what waits on you, pull requests to review, failing CI and new Sentry errors, written up as a Pano doc, with a task for you when something needs you and an optional Discord or Gmail copy.",
+  "workflow": {
+    "start": "start",
+    "input": {
+      "type": "object",
+      "properties": {
+        "lookbackHours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 336,
+          "description": "How many hours back to read, for this run; /digest/lookbackHours (else 24, 72 on a Monday) when left out"
+        }
+      },
+      "additionalProperties": false
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "agentrq": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The AgentRQ workspace your task (\"N things need you\") goes to; none when left out"
+            },
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The project whose ongoing and blocked issues are read; every project of the workspace when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "repos": {
+          "type": "object",
+          "description": "The GitHub repositories whose open pull requests and failing workflows are read, by owner/name; the first 10 are read",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false
+          }
+        },
+        "sentry": {
+          "type": "object",
+          "properties": {
+            "organizationSlug": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The Sentry organization whose new unresolved issues are read; none when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "digest": {
+          "type": "object",
+          "properties": {
+            "timeZone": {
+              "type": "string",
+              "default": "UTC",
+              "description": "The time zone of the digest's date: the schedule's, as set at import"
+            },
+            "lookbackHours": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 336,
+              "description": "How many hours back to read; 24, or 72 on a Monday, when left out"
+            },
+            "ttlDays": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 14,
+              "description": "How many days the Pano doc lives"
+            },
+            "humanTask": {
+              "type": "boolean",
+              "default": true,
+              "description": "Create a task for you (\"N things need you\") when something needs you"
+            }
+          },
+          "additionalProperties": false
+        },
+        "notify": {
+          "type": "object",
+          "properties": {
+            "discord": {
+              "type": "object",
+              "properties": {
+                "channelId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A Discord channel for a copy; none when left out"
+                }
+              },
+              "additionalProperties": false
+            },
+            "email": {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 3
+                  },
+                  "maxItems": 10,
+                  "description": "Who gets a copy by email (google-gmail); nobody when left out"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "llm": {
+          "type": "object",
+          "description": "The model that writes the digest",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["anthropic", "openai", "google-vertex-key", "google-vertex"],
+              "default": "anthropic"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "maxBytes": {
+              "type": "integer",
+              "minimum": 1000,
+              "default": 200000,
+              "description": "The most bytes of gathered data the model reads"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "uses": [
+      "time",
+      "agentrq",
+      "github",
+      "github-actions",
+      "sentry",
+      "discord",
+      "google-gmail",
+      "anthropic",
+      "openai",
+      "google-vertex-key",
+      "google-vertex"
+    ],
+    "steps": [
+      {
+        "name": "start",
+        "title": "Read the time",
+        "description": "Asks the time connector for the time in the digest's time zone",
+        "ok": ["clock"],
+        "retries": 1
+      },
+      {
+        "name": "clock",
+        "title": "Plan",
+        "description": "Works out since when (24 hours, 72 on a Monday) and what to read, then reads the first",
+        "ok": ["gathered", "written"],
+        "err": ["gather_failed"],
+        "retries": 1
+      },
+      {
+        "name": "gathered",
+        "title": "Gather",
+        "description": "Keeps what was read (tasks, issues, pull requests, runs, errors), then reads the next or asks the model for the digest",
+        "ok": ["gathered", "written"],
+        "err": ["gather_failed"],
+        "retries": 1
+      },
+      {
+        "name": "gather_failed",
+        "title": "A read failed",
+        "description": "Notes what could not be read, then reads the next",
+        "ok": ["gathered", "written"],
+        "err": ["gather_failed"],
+        "retries": 1
+      },
+      {
+        "name": "written",
+        "title": "Digest written",
+        "description": "Keeps the digest, then saves and sends it",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act",
+        "title": "Act",
+        "description": "Notes what the last action did (pano save, your task, Discord, Gmail), then does the next",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act_failed",
+        "title": "An action failed",
+        "description": "Notes the failure, then does the next action",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      }
+    ]
+  }
+}

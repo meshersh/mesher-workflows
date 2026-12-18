@@ -18,6 +18,8 @@
 //!   `workspace`, each `{"action", "payload"}`.
 //! - [`github`]: GitHub's remote MCP tools (`github` and `github-actions`).
 //! - [`notify`]: Discord `sendMessage` and Gmail `sendEmail`.
+//! - [`sentry`]: Sentry's remote MCP tools, an issue's details and new issues.
+//! - [`clock`]: the time, from the built-in `time` connector, and RFC 3339.
 //! - [`taskref`]: an AgentRQ task ID in a pull request title or a branch.
 //! - [`remote`]: the answer of a remote MCP tool, as text or structured
 //!   content.
@@ -34,11 +36,13 @@
 
 pub mod agentrq;
 mod call;
+pub mod clock;
 pub mod decide;
 pub mod github;
 pub mod llm;
 pub mod notify;
 pub mod remote;
+pub mod sentry;
 pub mod settings;
 pub mod taskref;
 pub mod testing;

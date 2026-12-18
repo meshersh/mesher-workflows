@@ -1,0 +1,25 @@
+{
+  "id": "resp_fixture",
+  "model": "gpt-5.5",
+  "status": "completed",
+  "text": "",
+  "json": {
+    "summary": "The accept path reorders the expiry check.",
+    "findings": [
+      {
+        "file": "src/invites.rs",
+        "line": 45,
+        "severity": "blocking",
+        "title": "Expiry is checked after the invite is used",
+        "detail": "An expired invite is consumed; check expiry first."
+      },
+      {
+        "file": "README.md",
+        "line": 2,
+        "severity": "nit",
+        "title": "Link a doc that exists",
+        "detail": "docs/invites.md is not in this change."
+      }
+    ]
+  }
+}

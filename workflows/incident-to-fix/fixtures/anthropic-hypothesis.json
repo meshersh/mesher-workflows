@@ -1,0 +1,19 @@
+{
+  "id": "msg_fixture",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "",
+  "json": {
+    "headline": "charge() reads order.customer on guest orders, which have none",
+    "hypothesis": "The stack trace fails at app/checkout.py:88, `order.customer.id`. Guest checkouts create orders without a customer, so `order.customer` is undefined there. The regression points at a recent change that dropped the guest-order guard.",
+    "suspects": [
+      "app/checkout.py",
+      "app/views.py"
+    ],
+    "nextSteps": [
+      "Guard charge() for orders without a customer",
+      "Add a test for a guest checkout",
+      "Check the last deploy that touched checkout.py"
+    ]
+  }
+}

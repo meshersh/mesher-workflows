@@ -7,6 +7,10 @@ members = [
     "workflows/spec-to-agentrq",
     "workflows/github-issue-triage",
     "workflows/pr-ci-loop",
+    "workflows/pr-review",
+    "workflows/incident-to-fix",
+    "workflows/release-notes",
+    "workflows/daily-dev-digest",
 ]
 
 [workspace.package]

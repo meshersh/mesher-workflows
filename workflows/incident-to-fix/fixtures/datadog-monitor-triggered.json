@@ -1,0 +1,14 @@
+{
+  "id": "7412589630214785963",
+  "alert_id": "123456789",
+  "transition": "Triggered",
+  "priority": "P1",
+  "title": "[Triggered on {service:checkout}] Checkout p99 latency above 2s",
+  "status": "Alert",
+  "scope": "service:checkout,env:prod",
+  "query": "avg(last_5m):p99:trace.http.request{service:checkout,env:prod} > 2",
+  "event_type": "query_alert_monitor",
+  "hostname": "",
+  "tags": "env:prod,service:checkout,team:payments",
+  "link": "https://app.datadoghq.com/monitors/123456789"
+}

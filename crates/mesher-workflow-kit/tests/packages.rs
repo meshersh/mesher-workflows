@@ -48,7 +48,7 @@ fn every_package_passes_the_package_rules() {
     let index = json(&root().join("mesher-workflows.json"));
     assert_eq!(validate_index(&index), Vec::new());
     let packages = index["workflows"].as_array().unwrap();
-    assert_eq!(packages.len(), 3);
+    assert_eq!(packages.len(), 7);
     for entry in packages {
         let path = root().join(entry["package"].as_str().unwrap());
         let dir = path.parent().unwrap().to_owned();
