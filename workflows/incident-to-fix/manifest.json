@@ -6,7 +6,7 @@
   "group": "software",
   "category": "developer-tools",
   "title": "Incident → AgentRQ fix",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "When Sentry, Datadog, Alertmanager or PagerDuty alerts, files it in AgentRQ once: scored, with a root-cause hypothesis (from the Sentry event when there is one), as an urgent or high issue dispatched to the service's agents and posted to Discord.",
   "workflow": {
     "start": "start",

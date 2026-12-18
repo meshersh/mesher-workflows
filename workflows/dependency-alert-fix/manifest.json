@@ -6,7 +6,7 @@
   "group": "software",
   "category": "developer-tools",
   "title": "Security alert → upgrade task",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "When Dependabot, GitHub code or secret scanning, or Snyk raises an alert, scores how exploitable and relevant it is, writes an advisory and an upgrade plan, and files it in AgentRQ: dispatched to the repository's agents at or above the threshold, filed at low priority below it.",
   "workflow": {
     "start": "start",

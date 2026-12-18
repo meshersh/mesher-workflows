@@ -6,7 +6,7 @@
   "group": "software",
   "category": "developer-tools",
   "title": "Release notes",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "When a GitHub release is published (or on demand for a repo and tag), groups the pull requests merged since the previous release into notes, saves them as a Pano doc, asks the docs workspace to publish the changelog, and announces the release on Discord.",
   "workflow": {
     "start": "start",

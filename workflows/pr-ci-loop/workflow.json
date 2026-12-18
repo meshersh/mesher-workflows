@@ -98,7 +98,10 @@
       "provider": "typesafe-jev"
     },
     "repos": {
-      "acme/api": {
+      "octocat/Hello-World": {
+        "workspaceId": "<AgentRQ workspace id>"
+      },
+      "circleci/webhook-service": {
         "workspaceId": "<AgentRQ workspace id>"
       }
     },

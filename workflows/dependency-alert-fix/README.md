@@ -103,15 +103,18 @@ flowchart TD
     "choices": { "decide": "typesafe-jev", "llm": "anthropic" },
     "settings": { "agentrq": { "projectId": "<AgentRQ project id>" },
                   "repos": { "acme/web": { "workspaceId": "<AgentRQ workspace id>" } } },
-    "triggers": [ { "hook": "github", "registration": "new", "enabled": true },
-                  { "hook": "snyk", "registration": "new", "enabled": true } ] }
+    "triggers": [ { "hook": "github", "registration": "new", "enabled": true,
+                    "inputs": { "webhookSecret": "<a secret you choose>" } },
+                  { "hook": "snyk", "registration": "new", "enabled": true,
+                    "inputs": { "secret": "<a secret you choose>" } } ] }
   ```
 
 - **CLI:**
 
   ```sh
   mesher workflows import meshersh/mesher-workflows/dependency-alert-fix \
-    --profile default --settings @settings.json --choice decide=typesafe-jev --choice llm=anthropic
+    --profile default --settings @settings.json --choice decide=typesafe-jev --choice llm=anthropic \
+    -b '{"triggers": [{"hook": "github", "inputs": {"webhookSecret": "<a secret you choose>"}}]}'
   ```
 
 ## Try it

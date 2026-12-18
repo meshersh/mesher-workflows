@@ -6,7 +6,7 @@
   "group": "software",
   "category": "developer-tools",
   "title": "Task completion guard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "When an agent completes an AgentRQ task, finds its pull request by the task ID. No pull request, one closed without merging, or failing checks send the agent a follow-up; a merged one can be posted to Discord, and a likely docs impact becomes a task for the docs workspace.",
   "workflow": {
     "start": "start",

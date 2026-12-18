@@ -6,7 +6,7 @@
   "group": "software",
   "category": "developer-tools",
   "title": "GitHub issue triage → AgentRQ",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Classifies each new GitHub issue, scores its severity, checks AgentRQ for duplicates, files it as an AgentRQ issue, dispatches serious bugs to the repository's agent workspace, and comments on and labels the GitHub issue.",
   "workflow": {
     "start": "start",

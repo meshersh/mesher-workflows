@@ -84,7 +84,7 @@
       ]
     },
     "repos": {
-      "acme/api": {
+      "octocat/Hello-World": {
         "workspaceId": "<AgentRQ workspace id>"
       }
     }
