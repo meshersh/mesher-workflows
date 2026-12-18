@@ -106,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "dependency-alert-fix"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",
@@ -336,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "incident-to-fix"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",
