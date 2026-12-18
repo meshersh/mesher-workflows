@@ -1,0 +1,85 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-workflow/v1.json",
+  "manifestVersion": 1,
+  "name": "task-completion-guard",
+  "manifest": "manifest.json",
+  "title": "Task completion guard",
+  "summary": "When an agent marks an AgentRQ task completed, check that the work shipped: a pull request with the task ID, its checks passing. If not, the agent hears about it. Merged work can be announced, and a likely docs change becomes a task for the docs workspace.",
+  "readme": "README.md",
+  "icon": "icon.svg",
+  "group": "software",
+  "category": "developer-tools",
+  "connectors": [
+    {
+      "name": "agentrq",
+      "repo": "agentrq/agentrq",
+      "why": "Follows up with the agent that completed the task, and asks the docs workspace for a docs update"
+    },
+    {
+      "name": "github",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Finds the task's pull request by its ID and reads its checks"
+    },
+    {
+      "name": "discord",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Posts a merged pull request to a channel",
+      "optional": true
+    },
+    {
+      "choice": "decide",
+      "setting": "/decide/provider",
+      "why": "Checks whether the change likely needs a docs update",
+      "options": [
+        {
+          "name": "typesafe-jev",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai-decisions",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "hook": "agentrq",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "task.completed"
+      ],
+      "optional": true
+    }
+  ],
+  "schedules": [],
+  "settingsExample": {
+    "workspaces": {
+      "<AgentRQ workspace id>": {
+        "repo": "octocat/Hello-World"
+      }
+    },
+    "docs": {
+      "workspaceId": "<AgentRQ docs workspace id>",
+      "threshold": 0.6
+    },
+    "notify": {
+      "discord": {
+        "channelId": "<Discord channel id>"
+      }
+    },
+    "decide": {
+      "provider": "typesafe-jev"
+    }
+  },
+  "examples": [
+    {
+      "title": "An agent completed a task",
+      "input": "examples/task-completed.json"
+    },
+    {
+      "title": "Check a task by hand",
+      "input": "examples/manual.json"
+    }
+  ]
+}

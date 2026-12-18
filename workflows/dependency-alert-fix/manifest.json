@@ -1,0 +1,204 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "dependency-alert-fix",
+  "group": "software",
+  "category": "developer-tools",
+  "title": "Security alert → upgrade task",
+  "version": "0.1.0",
+  "description": "When Dependabot, GitHub code or secret scanning, or Snyk raises an alert, scores how exploitable and relevant it is, writes an advisory and an upgrade plan, and files it in AgentRQ: dispatched to the repository's agents at or above the threshold, filed at low priority below it.",
+  "workflow": {
+    "start": "start",
+    "input": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "description": "The hook's event: github dependabot.alert or security.alert; snyk issues.found"
+        },
+        "payload": {
+          "type": "object",
+          "description": "The alert's webhook, as the hook passed it on"
+        }
+      },
+      "required": [
+        "event",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "agentrq": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The AgentRQ project alerts are filed in, unless their repository names another"
+            }
+          },
+          "required": [
+            "projectId"
+          ],
+          "additionalProperties": false
+        },
+        "repos": {
+          "type": "object",
+          "description": "Per repository, owner/name: where its alerts go",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The AgentRQ workspace whose agent gets the upgrade (issue workOn)"
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The AgentRQ project to file in, in place of /agentrq/projectId"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "defaultWorkspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The workspace for a repository /repos does not list; without it, such an alert is filed but not dispatched"
+        },
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3,
+          "default": 2,
+          "description": "The score (0 ignorable, 1 low, 2 relevant, 3 critical) from which an alert is filed high (urgent when critical) and dispatched; below it, it is filed low"
+        },
+        "decide": {
+          "type": "object",
+          "description": "The decision model that scores the alert",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "typesafe-jev",
+                "openai-decisions"
+              ],
+              "default": "typesafe-jev"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "llm": {
+          "type": "object",
+          "description": "The model that writes the advisory and the upgrade plan",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "anthropic",
+                "openai",
+                "google-vertex-key",
+                "google-vertex"
+              ],
+              "default": "anthropic"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentrq"
+      ],
+      "additionalProperties": false
+    },
+    "uses": [
+      "agentrq",
+      "typesafe-jev",
+      "openai-decisions",
+      "anthropic",
+      "openai",
+      "google-vertex-key",
+      "google-vertex"
+    ],
+    "steps": [
+      {
+        "name": "start",
+        "title": "Read the alert",
+        "description": "Normalises the alert, then searches AgentRQ for an open issue filed for it",
+        "ok": [
+          "searched"
+        ],
+        "err": [
+          "searched"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "searched",
+        "title": "Deduplicate",
+        "description": "Ends the run when an open issue has the alert's key; else scores it",
+        "ok": [
+          "scored"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "scored",
+        "title": "Score",
+        "description": "Sets the priority from the score and /threshold, then asks for the advisory",
+        "ok": [
+          "advised"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "advised",
+        "title": "Advisory",
+        "description": "Notes the advisory and the upgrade plan, then files the issue",
+        "ok": [
+          "act"
+        ],
+        "err": [
+          "act_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "act",
+        "title": "Act",
+        "description": "Notes what the last action did (issue create, issue workOn), then does the next",
+        "ok": [
+          "act"
+        ],
+        "err": [
+          "act_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "act_failed",
+        "title": "An action failed",
+        "description": "Notes the failure, then does the next action",
+        "ok": [
+          "act"
+        ],
+        "err": [
+          "act_failed"
+        ],
+        "retries": 1
+      }
+    ]
+  }
+}

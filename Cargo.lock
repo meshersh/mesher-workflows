@@ -105,6 +105,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "dependency-alert-fix"
+version = "0.1.0"
+dependencies = [
+ "mesher-sdk",
+ "mesher-workflow-kit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -490,6 +500,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "model-eval"
+version = "0.1.0"
+dependencies = [
+ "mesher-sdk",
+ "mesher-workflow-kit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "multiversion_no_op"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -750,6 +770,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "task-completion-guard"
+version = "0.1.0"
+dependencies = [
+ "mesher-sdk",
+ "mesher-workflow-kit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,0 +1,111 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-workflow/v1.json",
+  "manifestVersion": 1,
+  "name": "dependency-alert-fix",
+  "manifest": "manifest.json",
+  "title": "Security alert → upgrade task",
+  "summary": "When Dependabot, code or secret scanning, or Snyk raises an alert, score it, write an advisory and an upgrade plan, and file it in AgentRQ: the ones that matter go straight to the repository's agents (bump, test, open a PR), the rest wait at low priority.",
+  "readme": "README.md",
+  "icon": "icon.svg",
+  "group": "software",
+  "category": "developer-tools",
+  "connectors": [
+    {
+      "name": "agentrq",
+      "repo": "agentrq/agentrq",
+      "why": "Finds an open issue for the alert, files a new one and dispatches it to an agent"
+    },
+    {
+      "choice": "decide",
+      "setting": "/decide/provider",
+      "why": "Scores how exploitable and relevant the alert is",
+      "options": [
+        {
+          "name": "typesafe-jev",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai-decisions",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    },
+    {
+      "choice": "llm",
+      "setting": "/llm/provider",
+      "why": "Writes the advisory and the upgrade plan",
+      "options": [
+        {
+          "name": "anthropic",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex-key",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "hook": "github",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "dependabot.alert",
+        "security.alert"
+      ]
+    },
+    {
+      "hook": "snyk",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "issues.found"
+      ],
+      "optional": true
+    }
+  ],
+  "schedules": [],
+  "settingsExample": {
+    "llm": {
+      "provider": "anthropic"
+    },
+    "decide": {
+      "provider": "typesafe-jev"
+    },
+    "agentrq": {
+      "projectId": "<AgentRQ project id>"
+    },
+    "repos": {
+      "octocat/Hello-World": {
+        "workspaceId": "<AgentRQ workspace id>"
+      }
+    },
+    "threshold": 2
+  },
+  "examples": [
+    {
+      "title": "A Dependabot alert",
+      "input": "examples/dependabot-alert.json"
+    },
+    {
+      "title": "A code scanning alert",
+      "input": "examples/code-scanning-alert.json"
+    },
+    {
+      "title": "A secret scanning alert",
+      "input": "examples/secret-scanning-alert.json"
+    },
+    {
+      "title": "Snyk found new issues",
+      "input": "examples/snyk-issues-found.json"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+"{\"id\": \"0pAnOrEsLt1\", \"title\": \"Model eval\", \"version\": 7, \"markdown\": \"# Model eval\\n\\nEarlier results.\\n\\n## Rates\\n\\nThe next run compares against these.\\n\\n```json model-eval\\n{\\\"rates\\\":{\\\"anthropic\\\":1.0,\\\"openai\\\":1.0,\\\"google-vertex-key\\\":1.0}}\\n```\\n\"}"

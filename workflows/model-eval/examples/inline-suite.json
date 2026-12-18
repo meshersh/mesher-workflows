@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {
+      "id": "capital",
+      "prompt": "What is the capital of France?",
+      "expect": "Paris"
+    },
+    {
+      "id": "sum",
+      "prompt": "What is 17 + 25? Answer with the number.",
+      "expect": "42"
+    }
+  ]
+}

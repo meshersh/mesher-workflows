@@ -1,0 +1,356 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "model-eval",
+  "group": "software",
+  "category": "developer-tools",
+  "title": "Model eval",
+  "version": "0.1.0",
+  "description": "Runs a prompt suite (inline or in a Pano doc) against Anthropic, OpenAI and Google Vertex models, has a decision model judge every answer against its expectation, saves the results table to Pano, and files an AgentRQ issue when a model's pass rate falls below the threshold or drops from the last run.",
+  "workflow": {
+    "start": "start",
+    "input": {
+      "type": "object",
+      "description": "The suite: cases inline, or a Pano doc that holds them; /suite/panoDocId when it has neither (a scheduled run)",
+      "properties": {
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The case's name, unique in the suite"
+              },
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What each model is asked"
+              },
+              "expect": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What a right answer gives, as the judge reads it"
+              }
+            },
+            "required": [
+              "id",
+              "prompt",
+              "expect"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The suite's cases"
+        },
+        "panoDocId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A Pano doc whose first ```json block is {\"cases\": [...]}"
+        }
+      },
+      "additionalProperties": false
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "providers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "default": [
+            {
+              "provider": "anthropic"
+            }
+          ],
+          "description": "The models the suite runs against",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "anthropic",
+                  "openai",
+                  "google-vertex-key"
+                ]
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A model id; the connector's default when left out"
+              }
+            },
+            "required": [
+              "provider"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "suite": {
+          "type": "object",
+          "properties": {
+            "panoDocId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The Pano doc with the suite, for a run whose input names none"
+            }
+          },
+          "additionalProperties": false
+        },
+        "results": {
+          "type": "object",
+          "properties": {
+            "panoDocId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The Pano doc the results replace each run; its rates are what a drop is measured from. A new doc each run when left out"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "default": "Model eval",
+              "description": "The results doc's title"
+            },
+            "ttlDays": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "How many days the results doc lives after each save; AgentRQ's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.8,
+          "description": "The pass rate below which a model has regressed"
+        },
+        "maxDrop": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.1,
+          "description": "How far a pass rate may fall from the last run's before it has regressed"
+        },
+        "eval": {
+          "type": "object",
+          "properties": {
+            "passAt": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.5,
+              "description": "The judge's probability from which an answer passes"
+            },
+            "system": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The system prompt every model gets"
+            },
+            "maxOutput": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1000,
+              "description": "The most output tokens of an answer"
+            }
+          },
+          "additionalProperties": false
+        },
+        "agentrq": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The AgentRQ project a regression is filed in"
+            }
+          },
+          "required": [
+            "projectId"
+          ],
+          "additionalProperties": false
+        },
+        "decide": {
+          "type": "object",
+          "description": "The decision model that judges the answers",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "typesafe-jev",
+                "openai-decisions"
+              ],
+              "default": "typesafe-jev"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "agentrq"
+      ],
+      "additionalProperties": false
+    },
+    "uses": [
+      "agentrq",
+      "anthropic",
+      "openai",
+      "google-vertex-key",
+      "typesafe-jev",
+      "openai-decisions"
+    ],
+    "steps": [
+      {
+        "name": "start",
+        "title": "Read the suite",
+        "description": "Reads the inline suite and asks the first model, or reads the suite's Pano doc",
+        "ok": [
+          "suite_read",
+          "previous_read",
+          "answered",
+          "saved"
+        ],
+        "err": [
+          "previous_read",
+          "answer_failed",
+          "save_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "suite_read",
+        "title": "Suite",
+        "description": "Reads the cases from the doc, then the earlier results or the first answer",
+        "ok": [
+          "previous_read",
+          "answered",
+          "saved"
+        ],
+        "err": [
+          "previous_read",
+          "answer_failed",
+          "save_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "previous_read",
+        "title": "Earlier results",
+        "description": "Keeps the rates the results doc holds, then asks the first model",
+        "ok": [
+          "answered",
+          "saved"
+        ],
+        "err": [
+          "answer_failed",
+          "save_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "answered",
+        "title": "Answer",
+        "description": "Has the judge check the answer against the case's expectation",
+        "ok": [
+          "judged",
+          "answered",
+          "saved"
+        ],
+        "err": [
+          "judge_failed",
+          "answer_failed",
+          "save_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "answer_failed",
+        "title": "No answer",
+        "description": "Counts the case as failed for that model, then asks the next",
+        "ok": [
+          "answered",
+          "saved"
+        ],
+        "err": [
+          "answer_failed",
+          "save_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "judged",
+        "title": "Verdict",
+        "description": "Notes whether the answer passed, then asks the next model or case",
+        "ok": [
+          "answered",
+          "saved"
+        ],
+        "err": [
+          "answer_failed",
+          "save_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "judge_failed",
+        "title": "Not judged",
+        "description": "Counts the answer as failed, then asks the next",
+        "ok": [
+          "answered",
+          "saved"
+        ],
+        "err": [
+          "answer_failed",
+          "save_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "saved",
+        "title": "Results saved",
+        "description": "Notes the Pano doc, then files an issue for a regression",
+        "ok": [
+          "filed"
+        ],
+        "err": [
+          "file_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "save_failed",
+        "title": "Results not saved",
+        "description": "Notes the failure, then files an issue for a regression",
+        "ok": [
+          "filed"
+        ],
+        "err": [
+          "file_failed"
+        ],
+        "retries": 1
+      },
+      {
+        "name": "filed",
+        "title": "Issue filed",
+        "description": "Ends the run",
+        "ok": [],
+        "retries": 1
+      },
+      {
+        "name": "file_failed",
+        "title": "Issue not filed",
+        "description": "Notes the failure and ends the run",
+        "ok": [],
+        "retries": 1
+      }
+    ]
+  }
+}
