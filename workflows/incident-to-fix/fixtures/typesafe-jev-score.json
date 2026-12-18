@@ -1,0 +1,21 @@
+{
+  "score": 2.7,
+  "confidence": 0.84,
+  "probabilities": {
+    "0": 0.01,
+    "1": 0.05,
+    "2": 0.18,
+    "3": 0.76
+  },
+  "legend": {
+    "0": "low",
+    "1": "medium",
+    "2": "high",
+    "3": "urgent"
+  },
+  "model": "jev-1.14.0",
+  "usage": {
+    "inputTokens": 310,
+    "outputTokens": 1
+  }
+}

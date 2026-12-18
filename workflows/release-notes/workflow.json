@@ -1,0 +1,89 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-workflow/v1.json",
+  "manifestVersion": 1,
+  "name": "release-notes",
+  "manifest": "manifest.json",
+  "title": "Release notes",
+  "summary": "When a release is published, turn the pull requests merged since the last one into grouped notes: saved to Pano, sent to the docs workspace to publish the changelog, and announced on Discord.",
+  "readme": "README.md",
+  "icon": "icon.svg",
+  "group": "software",
+  "category": "developer-tools",
+  "connectors": [
+    {
+      "name": "github",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Lists the releases and searches the pull requests merged between them"
+    },
+    {
+      "name": "agentrq",
+      "repo": "agentrq/agentrq",
+      "why": "Saves the notes as a Pano doc and asks the docs workspace to publish the changelog"
+    },
+    {
+      "name": "discord",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Announces the release",
+      "optional": true
+    },
+    {
+      "choice": "llm",
+      "setting": "/llm/provider",
+      "why": "Groups the pull requests into notes",
+      "options": [
+        {
+          "name": "anthropic",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex-key",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "hook": "github",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "release.published"
+      ]
+    }
+  ],
+  "schedules": [],
+  "settingsExample": {
+    "llm": {
+      "provider": "anthropic"
+    },
+    "repos": {
+      "acme/api": {}
+    },
+    "docs": {
+      "workspaceId": "<AgentRQ docs workspace id>"
+    },
+    "notify": {
+      "discord": {
+        "channelId": "<Discord channel id>"
+      }
+    }
+  },
+  "examples": [
+    {
+      "title": "A release was published",
+      "input": "examples/release-published.json"
+    },
+    {
+      "title": "Notes for a tag, on demand",
+      "input": "examples/manual.json"
+    }
+  ]
+}

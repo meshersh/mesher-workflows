@@ -1,0 +1,152 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-workflow/v1.json",
+  "manifestVersion": 1,
+  "name": "incident-to-fix",
+  "manifest": "manifest.json",
+  "title": "Incident → AgentRQ fix",
+  "summary": "When production alerts (Sentry, Datadog, Alertmanager, PagerDuty), file it once in AgentRQ with a score and a root-cause hypothesis, hand it to the service's agents, and post it to Discord.",
+  "readme": "README.md",
+  "icon": "icon.svg",
+  "group": "software",
+  "category": "developer-tools",
+  "connectors": [
+    {
+      "name": "agentrq",
+      "repo": "agentrq/agentrq",
+      "why": "Finds an open issue for the alert, files a new one and dispatches it to an agent"
+    },
+    {
+      "name": "sentry",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Reads a Sentry issue's latest event and stack trace for the hypothesis",
+      "optional": true
+    },
+    {
+      "name": "discord",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Posts the incident to a channel",
+      "optional": true
+    },
+    {
+      "choice": "decide",
+      "setting": "/decide/provider",
+      "why": "Scores how urgent the incident is",
+      "options": [
+        {
+          "name": "typesafe-jev",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai-decisions",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    },
+    {
+      "choice": "llm",
+      "setting": "/llm/provider",
+      "why": "Writes the root-cause hypothesis",
+      "options": [
+        {
+          "name": "anthropic",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex-key",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "hook": "sentry",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "issue.created",
+        "issue.regressed",
+        "issue.escalating"
+      ]
+    },
+    {
+      "hook": "datadog",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "monitor.triggered"
+      ],
+      "optional": true
+    },
+    {
+      "hook": "alertmanager",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "alert.firing"
+      ],
+      "optional": true
+    },
+    {
+      "hook": "pagerduty",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "incident.triggered"
+      ],
+      "optional": true
+    }
+  ],
+  "schedules": [],
+  "settingsExample": {
+    "llm": {
+      "provider": "anthropic"
+    },
+    "decide": {
+      "provider": "typesafe-jev"
+    },
+    "agentrq": {
+      "projectId": "<AgentRQ project id>"
+    },
+    "services": {
+      "checkout": {
+        "workspaceId": "<AgentRQ workspace id>"
+      }
+    },
+    "notify": {
+      "discord": {
+        "channelId": "<Discord channel id>"
+      }
+    }
+  },
+  "examples": [
+    {
+      "title": "A new Sentry issue",
+      "input": "examples/sentry-issue-created.json"
+    },
+    {
+      "title": "A Sentry issue regressed",
+      "input": "examples/sentry-issue-regressed.json"
+    },
+    {
+      "title": "A Sentry issue is escalating",
+      "input": "examples/sentry-issue-escalating.json"
+    },
+    {
+      "title": "A Datadog monitor triggered",
+      "input": "examples/datadog-monitor-triggered.json"
+    },
+    {
+      "title": "An Alertmanager alert is firing",
+      "input": "examples/alertmanager-alert-firing.json"
+    },
+    {
+      "title": "A PagerDuty incident triggered",
+      "input": "examples/pagerduty-incident-triggered.json"
+    }
+  ]
+}

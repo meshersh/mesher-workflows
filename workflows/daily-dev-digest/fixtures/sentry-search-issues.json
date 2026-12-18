@@ -1,0 +1,31 @@
+{
+  "query": "is:unresolved",
+  "executedSearch": {
+    "query": "is:unresolved",
+    "sort": "new",
+    "period": "7d",
+    "projectSlugOrId": null
+  },
+  "url": "https://example-org.sentry.io/issues/",
+  "presentationHint": "",
+  "notes": [],
+  "issues": [
+    {
+      "shortId": "API-1A",
+      "title": "TypeError: order.customer is undefined",
+      "url": "https://example-org.sentry.io/issues/1/",
+      "status": "unresolved",
+      "substatus": "new",
+      "issueCategory": "error",
+      "occurrences": 31,
+      "usersImpacted": 12,
+      "assignedTo": null,
+      "assigneeEmail": null,
+      "reporter": null,
+      "firstSeen": "2026-12-20T22:00:00Z",
+      "lastSeen": "2026-12-21T05:30:00Z",
+      "culprit": "charge"
+    }
+  ],
+  "suggestedActions": []
+}

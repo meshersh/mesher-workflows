@@ -1,0 +1,45 @@
+{
+  "id": "msg_fixture",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "",
+  "json": {
+    "headline": "Team invites: invite people to a team by email.",
+    "sections": [
+      {
+        "title": "New",
+        "items": [
+          {
+            "text": "Invite people to a team, by link or by email.",
+            "prs": [
+              1347,
+              1349
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Fixes",
+        "items": [
+          {
+            "text": "An expired invite can no longer be accepted.",
+            "prs": [
+              1351
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Maintenance",
+        "items": [
+          {
+            "text": "Dependency updates.",
+            "prs": [
+              1348
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

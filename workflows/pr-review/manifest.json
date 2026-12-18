@@ -1,0 +1,219 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "pr-review",
+  "group": "software",
+  "category": "developer-tools",
+  "title": "Pull request review",
+  "version": "0.1.0",
+  "description": "When a pull request is opened or a review is requested, one or two models review its diff. A decision model checks each finding against the diff and drops what it does not support. The rest are posted as one review, and blocking findings go to the AgentRQ task named in the pull request.",
+  "workflow": {
+    "start": "start",
+    "input": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "description": "The github hook's event: pr.opened or pr.review_requested"
+        },
+        "payload": {
+          "type": "object",
+          "description": "GitHub's pull_request webhook, as it sent it"
+        }
+      },
+      "required": ["event", "payload"],
+      "additionalProperties": false
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "repos": {
+          "type": "object",
+          "description": "The repositories to review, by owner/name; a pull request of any other is left alone",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The AgentRQ workspace whose tasks get the blocking findings as a follow-up"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "review": {
+          "type": "object",
+          "properties": {
+            "providers": {
+              "type": "array",
+              "description": "The models that review the diff, one or two; /llm/provider alone when left out",
+              "items": {
+                "type": "string",
+                "enum": ["anthropic", "openai", "google-vertex-key", "google-vertex"]
+              },
+              "minItems": 1,
+              "maxItems": 2,
+              "uniqueItems": true
+            },
+            "models": {
+              "type": "object",
+              "description": "A model id per provider; /llm/model for /llm/provider, else the connector's default",
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "maxFindings": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 10,
+              "description": "The most findings checked and posted, the most serious first"
+            },
+            "minSupport": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.5,
+              "description": "How sure the decision model must be that the diff supports a finding to keep it"
+            },
+            "requestChanges": {
+              "type": "boolean",
+              "default": false,
+              "description": "Request changes, rather than comment, when a blocking finding is kept"
+            },
+            "skipDrafts": {
+              "type": "boolean",
+              "default": true,
+              "description": "Leave draft pull requests alone"
+            }
+          },
+          "additionalProperties": false
+        },
+        "llm": {
+          "type": "object",
+          "description": "The reviewer when /review/providers is left out",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["anthropic", "openai", "google-vertex-key", "google-vertex"],
+              "default": "anthropic"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "decide": {
+          "type": "object",
+          "description": "The decision model that checks each finding against the diff",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["typesafe-jev", "openai-decisions"],
+              "default": "typesafe-jev"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "maxBytes": {
+              "type": "integer",
+              "minimum": 1000,
+              "default": 200000,
+              "description": "The most bytes of the diff the reviewers read"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["repos"],
+      "additionalProperties": false
+    },
+    "uses": [
+      "github",
+      "agentrq",
+      "typesafe-jev",
+      "openai-decisions",
+      "anthropic",
+      "openai",
+      "google-vertex-key",
+      "google-vertex"
+    ],
+    "steps": [
+      {
+        "name": "start",
+        "title": "Read the pull request",
+        "description": "Skips other repositories and drafts, then reads the diff",
+        "ok": ["diff"],
+        "retries": 1
+      },
+      {
+        "name": "diff",
+        "title": "Read the diff",
+        "description": "Cuts the diff to /limits/maxBytes and asks the first reviewer",
+        "ok": ["reviewed"],
+        "err": ["review_failed"],
+        "retries": 1
+      },
+      {
+        "name": "reviewed",
+        "title": "Reviewed",
+        "description": "Notes a reviewer's findings, then asks the next or merges them and checks the first",
+        "ok": ["reviewed", "checked", "act"],
+        "err": ["review_failed", "check_failed", "act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "review_failed",
+        "title": "A reviewer failed",
+        "description": "Notes it, then asks the next reviewer or checks the findings",
+        "ok": ["reviewed", "checked", "act"],
+        "err": ["review_failed", "check_failed", "act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "checked",
+        "title": "Check a finding",
+        "description": "Keeps the finding when the diff supports it, then checks the next or posts the review",
+        "ok": ["checked", "act"],
+        "err": ["check_failed", "act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "check_failed",
+        "title": "A check failed",
+        "description": "Keeps the finding, marked as not checked, and goes on",
+        "ok": ["checked", "act"],
+        "err": ["check_failed", "act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act",
+        "title": "Act",
+        "description": "Notes what the last action did (the review, the follow-up), then does the next",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act_failed",
+        "title": "An action failed",
+        "description": "Notes the failure, then does the next action",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      }
+    ]
+  }
+}

@@ -10,6 +10,18 @@
     },
     {
       "package": "workflows/pr-ci-loop/workflow.json"
+    },
+    {
+      "package": "workflows/pr-review/workflow.json"
+    },
+    {
+      "package": "workflows/incident-to-fix/workflow.json"
+    },
+    {
+      "package": "workflows/release-notes/workflow.json"
+    },
+    {
+      "package": "workflows/daily-dev-digest/workflow.json"
     }
   ]
 }

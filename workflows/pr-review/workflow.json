@@ -1,0 +1,102 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-workflow/v1.json",
+  "manifestVersion": 1,
+  "name": "pr-review",
+  "manifest": "manifest.json",
+  "title": "Pull request review",
+  "summary": "Review every new pull request with one or two models, keep only the findings the diff supports, post them as one review, and send blocking ones back to the AgentRQ agent that opened it.",
+  "readme": "README.md",
+  "icon": "icon.svg",
+  "group": "software",
+  "category": "developer-tools",
+  "connectors": [
+    {
+      "name": "github",
+      "repo": "meshersh/mesher-connectors",
+      "why": "Reads the pull request's diff and posts the review"
+    },
+    {
+      "name": "agentrq",
+      "repo": "agentrq/agentrq",
+      "why": "Sends blocking findings to the agent's task as a follow-up"
+    },
+    {
+      "choice": "decide",
+      "setting": "/decide/provider",
+      "why": "Checks each finding against the diff",
+      "options": [
+        {
+          "name": "typesafe-jev",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai-decisions",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    },
+    {
+      "choice": "llm",
+      "setting": "/llm/provider",
+      "why": "Reviews the diff (a second reviewer goes in /review/providers)",
+      "options": [
+        {
+          "name": "anthropic",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "openai",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex-key",
+          "repo": "meshersh/mesher-connectors"
+        },
+        {
+          "name": "google-vertex",
+          "repo": "meshersh/mesher-connectors"
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "hook": "github",
+      "repo": "meshersh/mesher-hooks",
+      "events": [
+        "pr.opened",
+        "pr.review_requested"
+      ]
+    }
+  ],
+  "schedules": [],
+  "settingsExample": {
+    "llm": {
+      "provider": "anthropic"
+    },
+    "decide": {
+      "provider": "typesafe-jev"
+    },
+    "review": {
+      "providers": [
+        "anthropic",
+        "openai"
+      ]
+    },
+    "repos": {
+      "acme/api": {
+        "workspaceId": "<AgentRQ workspace id>"
+      }
+    }
+  },
+  "examples": [
+    {
+      "title": "A pull request was opened",
+      "input": "examples/pr-opened.json"
+    },
+    {
+      "title": "A review was requested",
+      "input": "examples/pr-review-requested.json"
+    }
+  ]
+}

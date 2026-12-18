@@ -1,0 +1,36 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "# Issue PYTHON-Y in **example-org**\n\n**Description**: Error generated with event_id\n**Culprit**: test-transaction\n\n## Event\n\n### Error\n\n```\nTypeError: Cannot read properties of undefined (reading 'id')\n```\n\n**Stacktrace:**\n```\napp/checkout.py:88 in charge\n    customer = order.customer.id\napp/views.py:41 in post\n```"
+    }
+  ],
+  "structuredContent": {
+    "issue": {
+      "shortId": "PYTHON-Y",
+      "title": "Error generated with event_id",
+      "culprit": "test-transaction",
+      "status": "unresolved",
+      "occurrences": 3,
+      "usersImpacted": 3,
+      "url": "https://example-org.sentry.io/issues/1234567890/"
+    },
+    "event": {
+      "id": "495d375a1df645c0989034dae8e1b6a4",
+      "message": "TypeError: Cannot read properties of undefined (reading 'id')",
+      "stacktrace": [
+        {
+          "filename": "app/checkout.py",
+          "lineNo": 88,
+          "function": "charge",
+          "context": "customer = order.customer.id"
+        },
+        {
+          "filename": "app/views.py",
+          "lineNo": 41,
+          "function": "post"
+        }
+      ]
+    }
+  }
+}

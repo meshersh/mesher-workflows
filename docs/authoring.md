@@ -56,9 +56,11 @@ rather than building tool inputs or reading results by hand.
 | `remote` | `payload(result)`: the JSON in a tool's result, whatever form it came in. |
 | `llm` | `Provider::from_settings` for `/llm/provider`. `Prompt::new(system, user).json(name, schema).max_tokens(n)`, `request(&settings, &prompt)`, `parse_json`, `parse_text`. One prompt, four connectors. |
 | `decide` | `check`, `classify` and `score` for `/decide/provider` (typesafe-jev or openai-decisions), plus `parse_check`, `parse_classify` and `parse_score`. |
-| `agentrq` | Calls for `task create`/`followUp`, `issue create`/`search`/`workOn`/`addBlocker`, `project create`/`addMilestone` and `pano read`. Readers `id_of`, `identifier_of`, `issues_of`, `markdown_of`. `signed(text, workflow)`. |
-| `github` | `Repo::parse("owner/name")`, then `issue`, `comment`, `set_labels`, `pull_request`, `failed_job_logs`, `rerun_failed_jobs`. Readers `parse` and `logs_text`. |
+| `agentrq` | Calls for `task create` (`task_create_for` with `assignee: human`)/`followUp`/`listAll`/`changes`, `issue create`/`search`/`search_where` (filters)/`workOn`/`addBlocker`, `project create`/`addMilestone`, and `pano read`/`save`. Readers `id_of`, `identifier_of`, `issues_of`, `tasks_of`, `markdown_of`. `signed(text, workflow)`, `pano_link(id)`. |
+| `github` | `Repo::parse("owner/name")`, then `issue`, `comment`, `set_labels`, `pull_request`, `diff`, `review` (one submitted review), `releases`, `merged_pull_requests` (a search between two times), `open_pull_requests`, `finished_runs`, `failed_job_logs`, `rerun_failed_jobs`. Readers `parse`, `items_of` and `logs_text`. |
 | `notify` | `discord(channel, text)` (cut to 2000 characters) and `email(to, subject, body)` (google-gmail). |
+| `sentry` | `issue_details(url)` (`get_issue_details`) and `new_unresolved_issues(org, period, limit)` (`search_issues`); `issues_of` keeps no names or emails. |
+| `clock` | `now(time_zone)` (the built-in `time` connector), `parse_now` (unix, date, weekday), `Now::hours_ago` and `rfc3339`: "since" times for a workflow that has no clock. |
 | `taskref` | The AgentRQ task ID in a pull request's title (`(0kGogHmaqvZ)`) or branch (`0kGogHmaqvZ/…`). |
 | `text` | `head`, `tail` and `line`: cut text on a character boundary, and say what was cut. |
 | `testing` | `step`, `later`, `failed`, `run`, and `simulate`, which drives a whole run against fake connectors. |

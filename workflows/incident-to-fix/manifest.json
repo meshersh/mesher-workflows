@@ -1,0 +1,213 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "incident-to-fix",
+  "group": "software",
+  "category": "developer-tools",
+  "title": "Incident → AgentRQ fix",
+  "version": "0.1.0",
+  "description": "When Sentry, Datadog, Alertmanager or PagerDuty alerts, files it in AgentRQ once: scored, with a root-cause hypothesis (from the Sentry event when there is one), as an urgent or high issue dispatched to the service's agents and posted to Discord.",
+  "workflow": {
+    "start": "start",
+    "input": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "description": "The hook's event: sentry issue.created, issue.regressed or issue.escalating; datadog monitor.triggered; alertmanager alert.firing; pagerduty incident.triggered"
+        },
+        "payload": {
+          "type": "object",
+          "description": "The alert's webhook, as the hook passed it on"
+        }
+      },
+      "required": ["event", "payload"],
+      "additionalProperties": false
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "agentrq": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The AgentRQ project incidents are filed in, unless their service names another"
+            }
+          },
+          "required": ["projectId"],
+          "additionalProperties": false
+        },
+        "services": {
+          "type": "object",
+          "description": "Per service (Sentry project slug, Datadog service tag, Alertmanager service or job label, PagerDuty service name): where its incidents go",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The AgentRQ workspace whose agent gets the issue (issue workOn)"
+              },
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The AgentRQ project to file in, in place of /agentrq/projectId"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "defaultWorkspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The workspace for a service /services does not list; without it, such an incident is filed but not dispatched"
+        },
+        "incident": {
+          "type": "object",
+          "properties": {
+            "urgentAt": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3,
+              "default": 2.5,
+              "description": "The score (0 low to 3 urgent) from which an incident is filed as urgent rather than high"
+            }
+          },
+          "additionalProperties": false
+        },
+        "sentry": {
+          "type": "object",
+          "properties": {
+            "read": {
+              "type": "boolean",
+              "default": true,
+              "description": "Read a Sentry issue's latest event through the sentry connector before the hypothesis"
+            }
+          },
+          "additionalProperties": false
+        },
+        "notify": {
+          "type": "object",
+          "properties": {
+            "discord": {
+              "type": "object",
+              "properties": {
+                "channelId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The Discord channel incidents are posted to; none when left out"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "decide": {
+          "type": "object",
+          "description": "The decision model that scores the incident",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["typesafe-jev", "openai-decisions"],
+              "default": "typesafe-jev"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "llm": {
+          "type": "object",
+          "description": "The model that writes the hypothesis",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["anthropic", "openai", "google-vertex-key", "google-vertex"],
+              "default": "anthropic"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["agentrq"],
+      "additionalProperties": false
+    },
+    "uses": [
+      "agentrq",
+      "sentry",
+      "discord",
+      "typesafe-jev",
+      "openai-decisions",
+      "anthropic",
+      "openai",
+      "google-vertex-key",
+      "google-vertex"
+    ],
+    "steps": [
+      {
+        "name": "start",
+        "title": "Read the alert",
+        "description": "Normalises the alert, then searches AgentRQ for an open issue filed for it",
+        "ok": ["searched"],
+        "err": ["searched"],
+        "retries": 1
+      },
+      {
+        "name": "searched",
+        "title": "Deduplicate",
+        "description": "Ends the run when an open issue has the alert's key; else scores it",
+        "ok": ["scored"],
+        "retries": 1
+      },
+      {
+        "name": "scored",
+        "title": "Score",
+        "description": "Sets the priority (urgent or high); reads the Sentry event of a Sentry issue, or asks for a hypothesis",
+        "ok": ["sentry_read", "hypothesised"],
+        "err": ["sentry_read"],
+        "retries": 1
+      },
+      {
+        "name": "sentry_read",
+        "title": "Read the Sentry event",
+        "description": "Keeps the event (or why there is none), then asks for a hypothesis",
+        "ok": ["hypothesised"],
+        "retries": 1
+      },
+      {
+        "name": "hypothesised",
+        "title": "Hypothesis",
+        "description": "Notes the root-cause hypothesis, then files the issue",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act",
+        "title": "Act",
+        "description": "Notes what the last action did (issue create, issue workOn, Discord), then does the next",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act_failed",
+        "title": "An action failed",
+        "description": "Notes the failure, then does the next action",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      }
+    ]
+  }
+}

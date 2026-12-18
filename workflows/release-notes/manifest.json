@@ -1,0 +1,199 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "release-notes",
+  "group": "software",
+  "category": "developer-tools",
+  "title": "Release notes",
+  "version": "0.1.0",
+  "description": "When a GitHub release is published (or on demand for a repo and tag), groups the pull requests merged since the previous release into notes, saves them as a Pano doc, asks the docs workspace to publish the changelog, and announces the release on Discord.",
+  "workflow": {
+    "start": "start",
+    "input": {
+      "type": "object",
+      "description": "The github hook's {event, payload}, or {repo, tag} for a manual run (the run checks it has one or the other)",
+      "properties": {
+        "event": {
+          "type": "string",
+          "description": "The github hook's event: release.published"
+        },
+        "payload": {
+          "type": "object",
+          "description": "GitHub's release webhook, as it sent it"
+        },
+        "repo": {
+          "type": "string",
+          "pattern": "^[^/\\s]+/[^/\\s]+$",
+          "description": "For a manual run: the repository, owner/name"
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For a manual run: the release's tag"
+        }
+      },
+      "additionalProperties": false
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "repos": {
+          "type": "object",
+          "description": "The repositories whose releases get notes, by owner/name",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "docsWorkspaceId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The AgentRQ workspace that publishes this repository's changelog, in place of /docs/workspaceId"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "docs": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The AgentRQ workspace that gets a task to publish the changelog; none when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "pano": {
+          "type": "object",
+          "properties": {
+            "ttlDays": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "How many days the Pano doc lives; AgentRQ's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "notes": {
+          "type": "object",
+          "properties": {
+            "maxPullRequests": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100,
+              "description": "The most merged pull requests the notes are written from, the newest first"
+            }
+          },
+          "additionalProperties": false
+        },
+        "notify": {
+          "type": "object",
+          "properties": {
+            "discord": {
+              "type": "object",
+              "properties": {
+                "channelId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The Discord channel releases are announced in; none when left out"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "llm": {
+          "type": "object",
+          "description": "The model that writes the notes",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["anthropic", "openai", "google-vertex-key", "google-vertex"],
+              "default": "anthropic"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "maxBytes": {
+              "type": "integer",
+              "minimum": 1000,
+              "default": 200000,
+              "description": "The most bytes of pull request titles the model reads"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["repos"],
+      "additionalProperties": false
+    },
+    "uses": [
+      "github",
+      "agentrq",
+      "discord",
+      "anthropic",
+      "openai",
+      "google-vertex-key",
+      "google-vertex"
+    ],
+    "steps": [
+      {
+        "name": "start",
+        "title": "Read the release",
+        "description": "Skips other repositories, then lists the newest releases",
+        "ok": ["releases"],
+        "retries": 1
+      },
+      {
+        "name": "releases",
+        "title": "Find the previous release",
+        "description": "Finds this release and the one before, then searches the pull requests merged between them",
+        "ok": ["pulls"],
+        "retries": 1
+      },
+      {
+        "name": "pulls",
+        "title": "Collect the pull requests",
+        "description": "Keeps the merged pull requests and asks the model for notes",
+        "ok": ["written", "act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "written",
+        "title": "Notes written",
+        "description": "Notes what the model wrote, then saves and sends it",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act",
+        "title": "Act",
+        "description": "Notes what the last action did (pano save, task create, Discord), then does the next",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act_failed",
+        "title": "An action failed",
+        "description": "Notes the failure, then does the next action",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      }
+    ]
+  }
+}

@@ -15,6 +15,7 @@
 //! [`signed`]'s line, `[sent by mesher workflow <name>]`.
 
 use mesher_sdk::workflow::Failure;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::{Call, remote};
@@ -43,11 +44,32 @@ pub fn signed(text: &str, workflow: &str) -> String {
 /// `task create`: a task for an agent in `workspace_id`.
 #[must_use]
 pub fn task_create(workspace_id: &str, title: &str, body: &str) -> Call {
+    task_create_for(workspace_id, title, body, "agent")
+}
+
+/// `task create` for `assignee`, `agent` or `human`: a human's task waits
+/// in the workspace for a person.
+#[must_use]
+pub fn task_create_for(workspace_id: &str, title: &str, body: &str, assignee: &str) -> Call {
     call(
         "task",
         "create",
-        json!({"workspaceId": workspace_id, "title": title, "body": body, "assignee": "agent"}),
+        json!({"workspaceId": workspace_id, "title": title, "body": body, "assignee": assignee}),
     )
+}
+
+/// `task listAll`: the tasks of every workspace, as summaries, narrowed by
+/// `filter` (`status`, `awaitingReply`, `createdBy`, `limit` up to 50).
+#[must_use]
+pub fn task_list_all(filter: Value) -> Call {
+    call("task", "listAll", filter)
+}
+
+/// `task changes`: the tasks whose status changed or that got messages
+/// after `since` (RFC 3339), at most `limit` (up to 100).
+#[must_use]
+pub fn task_changes(since: &str, limit: u32) -> Call {
+    call("task", "changes", json!({"since": since, "limit": limit}))
 }
 
 /// `task followUp`: asks the agent of `task_id` for more; the task reopens
@@ -98,6 +120,15 @@ pub fn issue_search(project_id: &str, q: &str) -> Call {
     call("issue", "search", json!({"projectId": project_id, "q": q}))
 }
 
+/// `issue search` with `filter`: any of `q`, `projectId`, `status`
+/// (`backlog`, `notstarted`, `ongoing`, `blocked`, `completed`, …),
+/// `blocked` (has an open blocker), `assignee`, `workedBy` and `parentId`.
+/// Without `projectId` it searches every project of the workspace.
+#[must_use]
+pub fn issue_search_where(filter: Value) -> Call {
+    call("issue", "search", filter)
+}
+
 /// `issue workOn`: starts a task on the issue in `workspace_id`.
 #[must_use]
 pub fn issue_work_on(issue_id: &str, workspace_id: &str) -> Call {
@@ -144,6 +175,25 @@ pub fn project_add_milestone(project_id: &str, name: &str) -> Call {
 #[must_use]
 pub fn pano_read(id: &str) -> Call {
     call("pano", "read", json!({"id": id}))
+}
+
+/// `pano save`: a new Pano doc, deleted `ttl_days` after this save (the
+/// server's default when `None`). The answer's `id` is the doc's.
+#[must_use]
+pub fn pano_save(title: &str, markdown: &str, ttl_days: Option<u32>) -> Call {
+    let mut payload = Map::new();
+    payload.insert("title".into(), json!(title));
+    payload.insert("markdown".into(), json!(markdown));
+    if let Some(days) = ttl_days {
+        payload.insert("ttlDays".into(), json!(days));
+    }
+    call("pano", "save", Value::Object(payload))
+}
+
+/// The link to the Pano doc `id`, from an AgentRQ task or doc.
+#[must_use]
+pub fn pano_link(id: &str) -> String {
+    format!("/pano/{id}")
 }
 
 /// What a tool answered, as JSON where it holds JSON.
@@ -193,7 +243,8 @@ pub fn markdown_of(answer: &Value) -> String {
 }
 
 /// One row of an `issue search` answer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct IssueRow {
     /// Its ID.
     pub id: String,
@@ -228,9 +279,104 @@ pub fn issues_of(answer: &Value) -> Vec<IssueRow> {
         .collect()
 }
 
+/// One row of a `task listAll` or `task changes` answer.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TaskRow {
+    /// Its ID (`id`, or `taskId` in `changes`).
+    pub id: String,
+    /// The workspace it is in.
+    pub workspace_id: String,
+    /// Its title.
+    pub title: String,
+    /// Its status, such as `ongoing`.
+    pub status: String,
+    /// Whether its agent waits on an answer.
+    pub awaiting_reply: bool,
+    /// How many messages it got (`changes` only).
+    pub new_messages: u64,
+}
+
+/// The rows of a `task listAll` or `task changes` answer: a list, or a
+/// list under `tasks`, `changes` or `results`.
+#[must_use]
+pub fn tasks_of(answer: &Value) -> Vec<TaskRow> {
+    let rows = ["tasks", "changes", "results"]
+        .iter()
+        .find_map(|key| answer.get(key).and_then(Value::as_array))
+        .or_else(|| answer.as_array());
+    rows.into_iter()
+        .flatten()
+        .filter_map(|row| {
+            let text = |key| row.get(key).and_then(Value::as_str).map(str::to_owned);
+            Some(TaskRow {
+                id: text("id").or_else(|| text("taskId"))?,
+                workspace_id: text("workspaceId").unwrap_or_default(),
+                title: text("title").unwrap_or_default(),
+                status: text("status").unwrap_or_default(),
+                awaiting_reply: row.get("awaitingReply").and_then(Value::as_bool) == Some(true),
+                new_messages: row.get("newMessages").and_then(Value::as_u64).unwrap_or(0),
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn builds_the_batch_2_calls() {
+        let c = task_create_for("<ws>", "T", "B", "human");
+        assert_eq!(c.input["payload"]["assignee"], "human");
+        assert_eq!(
+            task_list_all(json!({"awaitingReply": true})).input,
+            json!({"action": "listAll", "payload": {"awaitingReply": true}})
+        );
+        assert_eq!(
+            task_changes("2026-12-17T09:00:00Z", 50).input["payload"],
+            json!({"since": "2026-12-17T09:00:00Z", "limit": 50})
+        );
+        assert_eq!(
+            issue_search_where(json!({"status": "blocked"})).input,
+            json!({"action": "search", "payload": {"status": "blocked"}})
+        );
+        assert_eq!(
+            pano_save("T", "# T", Some(14)).input["payload"],
+            json!({"title": "T", "markdown": "# T", "ttlDays": 14})
+        );
+        assert_eq!(
+            pano_save("T", "# T", None).input["payload"],
+            json!({"title": "T", "markdown": "# T"})
+        );
+        assert_eq!(pano_link("0kGogHmaqvZ"), "/pano/0kGogHmaqvZ");
+    }
+
+    #[test]
+    fn reads_task_rows() {
+        let list = json!({"tasks": [
+            {"id": "a", "workspaceId": "w", "title": "T", "status": "ongoing", "awaitingReply": true},
+            {"title": "no id"}
+        ]});
+        assert_eq!(
+            tasks_of(&list),
+            [TaskRow {
+                id: "a".into(),
+                workspace_id: "w".into(),
+                title: "T".into(),
+                status: "ongoing".into(),
+                awaiting_reply: true,
+                new_messages: 0,
+            }]
+        );
+        let changes = json!({"now": "x", "changes": [{"taskId": "b", "newMessages": 2}]});
+        let rows = tasks_of(&changes);
+        assert_eq!((rows[0].id.as_str(), rows[0].new_messages), ("b", 2));
+        assert!(!rows[0].awaiting_reply);
+        assert_eq!(tasks_of(&json!([{"id": "c"}]))[0].id, "c");
+        assert_eq!(tasks_of(&json!({"results": []})), []);
+        assert_eq!(tasks_of(&json!("none")), []);
+    }
 
     #[test]
     fn every_call_is_action_and_payload() {

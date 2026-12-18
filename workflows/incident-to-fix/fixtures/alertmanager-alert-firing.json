@@ -1,0 +1,36 @@
+{
+  "version": "4",
+  "groupKey": "{}:{alertname=\"HighRequestLatency\"}",
+  "truncatedAlerts": 0,
+  "status": "firing",
+  "receiver": "mesher",
+  "groupLabels": {
+    "alertname": "HighRequestLatency"
+  },
+  "commonLabels": {
+    "alertname": "HighRequestLatency",
+    "job": "api",
+    "severity": "page"
+  },
+  "commonAnnotations": {},
+  "externalURL": "http://alertmanager.example.com:9093",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "HighRequestLatency",
+        "instance": "api-1:8080",
+        "job": "api",
+        "severity": "page"
+      },
+      "annotations": {
+        "description": "The 5-minute median request latency of api-1:8080 is 0.73 s.",
+        "summary": "High request latency on api-1:8080"
+      },
+      "startsAt": "2026-12-08T14:02:11.517Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com:9090/graph?g0.expr=job%3Arequest_latency_seconds%3Amean5m%7Bjob%3D%22api%22%7D+%3E+0.5&g0.tab=1",
+      "fingerprint": "3d2e41f0a5f1c3b7"
+    }
+  ]
+}

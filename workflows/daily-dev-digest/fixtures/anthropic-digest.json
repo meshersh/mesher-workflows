@@ -1,0 +1,10 @@
+{
+  "id": "msg_fixture",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "",
+  "json": {
+    "headline": "Invites shipped; the login fix waits on you, and CI on main is red.",
+    "markdown": "## Needs you\n\n- **Fix the login redirect loop** asks which session store to use.\n- **Rotate the staging keys** is blocked on you.\n- **ENG-50** waits on ENG-43.\n- CI on `main` failed.\n\n## Shipped\n\n- Add team invites.\n\n## To review\n\n- octocat/Hello-World#1352 Session store on Redis.\n\n## New errors\n\n- API-1A TypeError: order.customer is undefined (31 events, 12 users)."
+  }
+}

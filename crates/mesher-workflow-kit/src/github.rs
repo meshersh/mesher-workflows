@@ -96,6 +96,86 @@ impl Repo {
         )
     }
 
+    /// `pull_request_read get_diff`: a pull request's unified diff.
+    #[must_use]
+    pub fn diff(&self, number: u64) -> Call {
+        Call::new(
+            GITHUB,
+            "pull_request_read",
+            self.args(json!({"method": "get_diff", "pullNumber": number})),
+        )
+    }
+
+    /// `pull_request_review_write create` with an `event` (`COMMENT`,
+    /// `REQUEST_CHANGES` or `APPROVE`): one submitted review of a pull
+    /// request, with `body` as its text.
+    #[must_use]
+    pub fn review(&self, number: u64, body: &str, event: &str) -> Call {
+        Call::new(
+            GITHUB,
+            "pull_request_review_write",
+            self.args(
+                json!({"method": "create", "pullNumber": number, "body": body, "event": event}),
+            ),
+        )
+    }
+
+    /// `list_releases`: the newest `per_page` releases, newest first.
+    #[must_use]
+    pub fn releases(&self, per_page: u32) -> Call {
+        Call::new(
+            GITHUB,
+            "list_releases",
+            self.args(json!({"perPage": per_page})),
+        )
+    }
+
+    /// `search_pull_requests`: the pull requests merged after `since` (when
+    /// given) and up to `until`, both RFC 3339, most recent first.
+    #[must_use]
+    pub fn merged_pull_requests(&self, since: Option<&str>, until: &str, per_page: u32) -> Call {
+        let merged = match since {
+            Some(since) => format!("merged:{since}..{until}"),
+            None => format!("merged:<={until}"),
+        };
+        Call::new(
+            GITHUB,
+            "search_pull_requests",
+            self.args(json!({
+                "query": format!("repo:{} is:pr is:merged {merged}", self.full_name()),
+                "sort": "updated",
+                "order": "desc",
+                "perPage": per_page,
+            })),
+        )
+    }
+
+    /// `list_pull_requests`: the open pull requests, most recently updated
+    /// first.
+    #[must_use]
+    pub fn open_pull_requests(&self, per_page: u32) -> Call {
+        Call::new(
+            GITHUB,
+            "list_pull_requests",
+            self.args(json!({"state": "open", "sort": "updated", "direction": "desc", "perPage": per_page})),
+        )
+    }
+
+    /// `actions_list list_workflow_runs`: the newest finished Actions runs
+    /// (the filter takes a status, not a conclusion: read `conclusion`).
+    #[must_use]
+    pub fn finished_runs(&self, per_page: u32) -> Call {
+        Call::new(
+            ACTIONS,
+            "actions_list",
+            self.args(json!({
+                "method": "list_workflow_runs",
+                "workflow_runs_filter": {"status": "completed"},
+                "perPage": per_page,
+            })),
+        )
+    }
+
     /// `get_job_logs`: the logs of every failed job of an Actions run, their
     /// last `tail_lines` lines each.
     #[must_use]
@@ -131,6 +211,18 @@ impl Repo {
 /// A [`Failure`] when the tool answered with an error.
 pub fn parse(result: &Value) -> Result<Value, Failure> {
     remote::payload(result)
+}
+
+/// The list in an answer: the answer itself when it is a list, else the
+/// first of `keys` that holds one (`items` of a search, `workflow_runs` of
+/// `actions_list`, …); empty when there is none.
+#[must_use]
+pub fn items_of(answer: &Value, keys: &[&str]) -> Vec<Value> {
+    answer
+        .as_array()
+        .or_else(|| keys.iter().find_map(|key| answer.get(*key)?.as_array()))
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// The text of the logs in a `get_job_logs` answer: each job's name and
@@ -198,6 +290,53 @@ mod tests {
             json!(["bug"])
         );
         assert_eq!(r.pull_request(9).input["pullNumber"], 9);
+    }
+
+    #[test]
+    fn builds_review_and_release_calls() {
+        let r = repo();
+        assert_eq!(
+            r.diff(5).input,
+            json!({"owner": "acme", "repo": "api", "method": "get_diff", "pullNumber": 5})
+        );
+        let c = r.review(5, "ok", "COMMENT");
+        assert_eq!(c.tool, "pull_request_review_write");
+        assert_eq!(
+            (&c.input["method"], &c.input["event"], &c.input["body"]),
+            (&json!("create"), &json!("COMMENT"), &json!("ok"))
+        );
+        assert_eq!(r.releases(20).input["perPage"], 20);
+        assert_eq!(
+            r.merged_pull_requests(Some("2026-01-01T00:00:00Z"), "2026-02-01T00:00:00Z", 100)
+                .input["query"],
+            "repo:acme/api is:pr is:merged merged:2026-01-01T00:00:00Z..2026-02-01T00:00:00Z"
+        );
+        assert_eq!(
+            r.merged_pull_requests(None, "2026-02-01T00:00:00Z", 100)
+                .input["query"],
+            "repo:acme/api is:pr is:merged merged:<=2026-02-01T00:00:00Z"
+        );
+        assert_eq!(r.open_pull_requests(30).input["state"], "open");
+        let c = r.finished_runs(30);
+        assert_eq!(
+            (c.connector.as_str(), c.tool.as_str()),
+            (ACTIONS, "actions_list")
+        );
+        assert_eq!(c.input["workflow_runs_filter"]["status"], "completed");
+    }
+
+    #[test]
+    fn reads_lists() {
+        assert_eq!(items_of(&json!([1]), &["items"]), [json!(1)]);
+        assert_eq!(
+            items_of(&json!({"items": [2]}), &["x", "items"]),
+            [json!(2)]
+        );
+        assert_eq!(
+            items_of(&json!({"items": 3}), &["items"]),
+            Vec::<Value>::new()
+        );
+        assert_eq!(items_of(&json!("text"), &["items"]), Vec::<Value>::new());
     }
 
     #[test]
