@@ -1,0 +1,281 @@
+// Copyright 2026 Contextual, Inc. https://mesher.sh
+// This notice may not be modified or removed.
+// SPDX-License-Identifier: Apache-2.0
+
+/**
+ * Tests for the package check: the repository's own packages pass, and
+ * each rule catches what it is for, on a copy of a real package in a
+ * temporary repository with a stand-in mesher-hooks checkout.
+ */
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import {
+  cargoVersion,
+  checkPackage,
+  checkRepository,
+  iconProblem,
+  isCron,
+  isJsonPointer,
+  isSafePath,
+  main,
+  pointer,
+  schemaHas,
+  secretProblems,
+  unsupportedKeywords,
+  validateSchema,
+} from '../scripts/check-packages.mjs'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const NAME = 'pr-ci-loop'
+
+/** A repository with one package (a copy of pr-ci-loop) and the hooks it triggers on. */
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), 'check-packages-'))
+  const dir = join(root, 'workflows', NAME)
+  const from = join(ROOT, 'workflows', NAME)
+  cpSync(from, dir, {
+    recursive: true,
+    filter: (src) => !['src', 'fixtures'].includes(src.slice(from.length + 1).split('/')[0]),
+  })
+  writeFileSync(join(root, 'mesher-workflows.json'), JSON.stringify({
+    manifestVersion: 1,
+    workflows: [{ package: `workflows/${NAME}/workflow.json` }],
+  }))
+  const hooks = join(root, 'hooks')
+  for (const [hook, events] of [['github', ['ci.failed', 'issue.opened']], ['buildkite', ['build.failed']], ['circleci', ['workflow.failed']]]) {
+    mkdirSync(join(hooks, 'hooks', hook), { recursive: true })
+    writeFileSync(join(hooks, 'hooks', hook, 'hook.json'), JSON.stringify({ name: hook, events: events.map((name) => ({ name })) }))
+  }
+  const file = join(dir, 'workflow.json')
+  return {
+    root,
+    dir,
+    file,
+    hooksDir: hooks,
+    pkg: () => JSON.parse(readFileSync(file, 'utf8')),
+    manifest: () => JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')),
+    write: (path, value) => writeFileSync(join(dir, path), typeof value === 'string' ? value : JSON.stringify(value)),
+    rules: () => checkRepository(root, { hooksDir: hooks }).map((p) => `${p.rule} ${p.path}`),
+    done: () => rmSync(root, { recursive: true, force: true }),
+  }
+}
+
+/** Runs `change` on a fresh fixture's package and returns the rules broken. */
+function broken(change) {
+  const f = fixture()
+  try {
+    const pkg = f.pkg()
+    const manifest = f.manifest()
+    change({ pkg, manifest, f })
+    f.write('workflow.json', pkg)
+    f.write('manifest.json', manifest)
+    return f.rules()
+  } finally {
+    f.done()
+  }
+}
+
+test('the repository passes', () => {
+  const hooksDir = process.env.MESHER_HOOKS_DIR ?? join(ROOT, '..', 'mesher-hooks')
+  const f = fixture()
+  try {
+    assert.deepEqual(f.rules(), [])
+    // Every real package passes the rules that need no hooks checkout.
+    const rules = checkRepository(ROOT, { hooksDir }).map((p) => p.rule)
+    assert.deepEqual(rules.filter((rule) => rule !== 'package-unknown-hook'), [])
+  } finally {
+    f.done()
+  }
+})
+
+test('the package shape', () => {
+  assert.deepEqual(broken(({ pkg }) => { pkg.extra = 1; pkg.manifestVersion = 2 }), [
+    'package-shape /extra', 'package-shape /manifestVersion',
+  ])
+  assert.deepEqual(broken(({ f }) => f.write('workflow.json', '{')), [])
+  const f = fixture()
+  try {
+    f.write('workflow.json', '{')
+    assert.deepEqual(checkPackage(f.file, { hooksDir: f.hooksDir }).map((p) => p.rule), ['package-shape'])
+  } finally {
+    f.done()
+  }
+})
+
+test('paths, files, the manifest and the name', () => {
+  assert.deepEqual(broken(({ pkg }) => { pkg.readme = '../README.md'; pkg.icon = 'nope.svg' }), [
+    'package-path /readme', 'package-file /icon',
+  ])
+  assert.deepEqual(broken(({ pkg }) => { pkg.manifest = 'none.json' }), ['package-file /manifest'])
+  assert.deepEqual(broken(({ f }) => f.write('manifest.json', '{"name": "pr-ci-loop", "group": "software", "category": "developer-tools"}')), [])
+  const rules = broken(({ manifest }) => { delete manifest.workflow })
+  assert.ok(rules.includes('package-manifest /manifest'))
+  assert.ok(rules.includes('package-uses /connectors') === false)
+  assert.deepEqual(broken(({ pkg }) => { pkg.name = 'other' }), ['package-name /name'])
+  assert.deepEqual(broken(({ manifest }) => { manifest.version = '9.9.9' }), ['package-manifest /manifest'])
+})
+
+test('texts, classification, the README and the icon', () => {
+  assert.deepEqual(broken(({ pkg }) => { pkg.title = ' '; pkg.summary = 'x'.repeat(513) }), [
+    'package-text /title', 'package-text /summary',
+  ])
+  assert.deepEqual(broken(({ pkg }) => { pkg.group = 'other'; pkg.category = '' }), [
+    'package-classification /group', 'package-classification /category',
+  ])
+  assert.deepEqual(broken(({ f }) => f.write('README.md', 'x'.repeat(64 * 1024 + 1))), ['package-readme /readme'])
+  assert.deepEqual(broken(({ f }) => f.write('icon.svg', '<svg><script>alert(1)</script></svg>')), ['package-icon /icon'])
+})
+
+test('connectors, choices and uses', () => {
+  assert.deepEqual(broken(({ manifest }) => { manifest.workflow.uses.push('slack', 'time') }), ['package-uses /connectors'])
+  assert.deepEqual(broken(({ pkg }) => { pkg.connectors.push({ ...pkg.connectors[0] }) }), ['package-connector /connectors/5/name'])
+  assert.deepEqual(broken(({ pkg }) => { pkg.connectors[0].repo = 'nope'; pkg.connectors[0].why = '' }), [
+    'package-text /connectors/0/why', 'package-repo /connectors/0/repo',
+  ])
+  assert.deepEqual(broken(({ pkg }) => { pkg.connectors = Array.from({ length: 33 }, () => pkg.connectors[0]) })[0], 'package-connectors /connectors')
+  const choice = (change) => broken(({ pkg }) => change(pkg.connectors[4]))
+  assert.deepEqual(choice((c) => { c.choice = 'Bad Name' }), ['package-choice /connectors/4/choice'])
+  assert.deepEqual(choice((c) => { c.options = c.options.slice(0, 1) }).slice(0, 1), ['package-choice-options /connectors/4/options'])
+  assert.deepEqual(choice((c) => { c.setting = '/nowhere' }), ['package-choice-setting /connectors/4/setting'])
+  assert.deepEqual(choice((c) => { c.setting = 'llm' }), ['package-choice-setting /connectors/4/setting'])
+  assert.deepEqual(broken(({ pkg }) => { pkg.connectors[3].choice = 'llm' }), ['package-choice /connectors/4/choice'])
+  assert.deepEqual(broken(({ pkg }) => { pkg.settingsExample.llm.provider = 'mistral' }), [
+    'package-choice-setting /connectors/4/setting', 'package-settings-example /settingsExample',
+  ])
+  // A choice with its setting left out of the example is fine.
+  assert.deepEqual(broken(({ pkg }) => { delete pkg.settingsExample.llm }), [])
+})
+
+test('triggers and the hooks they name', () => {
+  assert.deepEqual(broken(({ pkg }) => { pkg.triggers[0].events.push('push') }), ['package-hook-event /triggers/0/events/1'])
+  assert.deepEqual(broken(({ pkg }) => { pkg.triggers[1].hook = 'jenkins' }), ['package-unknown-hook /triggers/1/hook'])
+  assert.deepEqual(broken(({ pkg }) => { pkg.triggers[1].repo = 'acme/hooks' }), ['package-unknown-hook /triggers/1/repo'])
+  assert.deepEqual(broken(({ pkg }) => { pkg.triggers[2] = { ...pkg.triggers[0] } }), ['package-trigger /triggers/2/hook'])
+  assert.deepEqual(broken(({ pkg }) => { pkg.triggers[0].events = [] }), ['package-trigger-events /triggers/0/events'])
+  assert.deepEqual(broken(({ pkg }) => { pkg.triggers = Array.from({ length: 9 }, () => pkg.triggers[0]) })[0], 'package-triggers /triggers')
+})
+
+test('schedules', () => {
+  const good = { title: 'Weekly', schedule: '0 9 * * mon', timeZone: 'Europe/Istanbul', input: { event: 'ci.failed', payload: {} } }
+  assert.deepEqual(broken(({ pkg }) => { pkg.schedules = [good] }), [])
+  assert.deepEqual(broken(({ pkg }) => { pkg.schedules = [{ ...good, schedule: '* *', timeZone: 3, input: { event: 1 } }] }), [
+    'package-cron /schedules/0/schedule', 'package-time-zone /schedules/0/timeZone',
+    'package-schedule-input /schedules/0/input', 'package-schedule-input /schedules/0/input',
+  ])
+  assert.deepEqual(broken(({ pkg }) => { pkg.schedules = Array.from({ length: 9 }, () => good) }), ['package-schedules /schedules'])
+})
+
+test('settings and examples', () => {
+  assert.deepEqual(broken(({ pkg }) => { pkg.settingsExample.maxReruns = 9 }), ['package-settings-example /settingsExample'])
+  assert.deepEqual(broken(({ manifest }) => { delete manifest.workflow.settings }).includes('package-settings-example /settingsExample'), true)
+  assert.deepEqual(broken(({ manifest }) => { manifest.workflow.settings.properties.apiToken = { type: 'string' } }), ['package-manifest /manifest'])
+  assert.deepEqual(broken(({ manifest }) => { manifest.workflow.settings.properties.maxReruns.oneOf = [] }), [
+    'package-manifest /manifest', 'package-settings-example /settingsExample',
+  ])
+  assert.deepEqual(broken(({ manifest }) => { manifest.workflow.settings.description = 'x'.repeat(32 * 1024) }), ['package-manifest /manifest'])
+  assert.deepEqual(broken(({ f }) => f.write('examples/ci-failed.json', '{"event": "ci.failed"}')), ['package-example-input /examples/0/input'])
+  assert.deepEqual(broken(({ f }) => f.write('examples/ci-failed.json', '{')), ['package-example-input /examples/0/input'])
+  assert.deepEqual(broken(({ f }) => f.write('examples/ci-failed.json', JSON.stringify({ event: 'x', payload: { x: 'x'.repeat(256 * 1024) } }))), ['package-examples /examples/0/input'])
+  assert.deepEqual(broken(({ pkg }) => { pkg.examples[0].input = '/etc/passwd'; pkg.examples[1].input = 'examples/none.json'; pkg.examples[2].title = '' }), [
+    'package-path /examples/0/input', 'package-file /examples/1/input', 'package-text /examples/2/title',
+  ])
+  assert.deepEqual(broken(({ pkg }) => { pkg.examples = Array.from({ length: 9 }, () => pkg.examples[0]) }), ['package-examples /examples'])
+})
+
+test('the index', () => {
+  const f = fixture()
+  try {
+    const write = (index) => writeFileSync(join(f.root, 'mesher-workflows.json'), JSON.stringify(index))
+    write({ manifestVersion: 2, workflows: [] })
+    assert.deepEqual(f.rules(), ['index-shape /manifestVersion', 'index-workflows /workflows'])
+    const entry = { package: `workflows/${NAME}/workflow.json` }
+    write({ manifestVersion: 1, workflows: [entry, entry, { package: '../x/workflow.json' }, { package: 'workflows/x/workflow.json' }] })
+    assert.deepEqual(f.rules(), ['index-duplicate /workflows/1/package', 'index-path /workflows/2/package', 'package-file /workflows/3/package'])
+    writeFileSync(join(f.root, 'mesher-workflows.json'), '{')
+    assert.deepEqual(f.rules(), ['index-shape '])
+  } finally {
+    f.done()
+  }
+})
+
+test('the command line', () => {
+  const f = fixture()
+  try {
+    const lines = []
+    assert.equal(main(['--hooks', f.hooksDir], {}, f.root, (line) => lines.push(line)), 0)
+    assert.deepEqual(lines, ['check-packages: every package passes.'])
+    lines.length = 0
+    assert.equal(main([], { MESHER_HOOKS_DIR: join(f.root, 'none') }, f.root, (line) => lines.push(line)), 1)
+    assert.match(lines[0], /workflow\.json \/triggers\/0\/hook: \[package-unknown-hook\] no hooks\/github\/hook\.json/)
+    assert.equal(lines.at(-1), 'check-packages: 3 problems.')
+  } finally {
+    f.done()
+  }
+})
+
+test('the helpers', () => {
+  assert.ok(isSafePath('a/b.json'))
+  for (const path of ['', '/a', 'a/../b', './a', 'a//b', 'a\\b', 'C:/a', 'x'.repeat(256), 7]) assert.ok(!isSafePath(path), String(path))
+  assert.ok(isJsonPointer('') && isJsonPointer('/a/b~1c'))
+  assert.ok(!isJsonPointer('a') && !isJsonPointer('/a~2'))
+  assert.equal(pointer({ a: { 'b/c': 1 } }, '/a/b~1c'), 1)
+  assert.equal(pointer({ a: 1 }, '/a/b'), undefined)
+  assert.deepEqual(pointer({ a: 1 }, ''), { a: 1 })
+  const schema = { properties: { repos: { additionalProperties: { properties: { id: {} } } } } }
+  assert.ok(schemaHas(schema, '/repos/a~1b/id'))
+  assert.ok(!schemaHas(schema, '/repos/a~1b/name') && !schemaHas(schema, '/other') && !schemaHas({ properties: { a: 1 } }, '/a/b'))
+  assert.ok(isCron('*/5 0-6 1,15 jan-mar mon') && !isCron('* * * *') && !isCron(5))
+  assert.equal(cargoVersion('[package]\nname = "x"\nversion = "1.2.3"\n[dependencies]\nversion = "0"\n'), '1.2.3')
+  assert.equal(cargoVersion('[workspace]\n'), undefined)
+
+  assert.equal(iconProblem('a.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])), null)
+  assert.equal(iconProblem('a.png', Buffer.from('<svg>')), 'not a PNG')
+  assert.equal(iconProblem('a.gif', Buffer.from('')), 'an icon is .svg or .png')
+  assert.equal(iconProblem('a.svg', Buffer.from('<html>')), 'not an SVG')
+  assert.equal(iconProblem('a.svg', Buffer.from('<svg onload="x()">')), 'an SVG icon has no event handlers')
+  assert.equal(iconProblem('a.svg', Buffer.from('<svg><a xlink:title="javascript:x">')), 'an SVG icon has no javascript: links')
+  assert.equal(iconProblem('a.svg', Buffer.from('<svg><foreignObject/>')), 'an SVG icon has no foreignObject')
+  assert.equal(iconProblem('a.svg', Buffer.from('<svg><image href="https://x/y.png"/>')), 'an SVG icon refers to nothing outside itself')
+  assert.equal(iconProblem('a.svg', Buffer.from('<svg><use href="#a"/><image href="data:image/png;base64,AA"/></svg>')), null)
+
+  assert.deepEqual(secretProblems({ properties: { a: { writeOnly: true, format: 'password' } }, additionalProperties: { items: { properties: { secretKey: {} } } } }), [
+    '/properties/a/writeOnly: settings hold no secrets',
+    '/properties/a/format: settings hold no passwords',
+    '/additionalProperties/items/properties/secretKey: a setting is never a token, secret or password',
+  ])
+  assert.deepEqual(secretProblems(null), [])
+
+  const v = (schema, value) => validateSchema(schema, value)
+  assert.deepEqual(v(true, 1), [])
+  assert.deepEqual(v(false, 1), [': nothing is allowed here'])
+  assert.deepEqual(v({ type: ['string', 'null'] }, null), [])
+  assert.deepEqual(v({ type: 'number' }, 1), [])
+  assert.deepEqual(v({ type: 'integer' }, 1.5), [': number is not integer'])
+  assert.deepEqual(v({ type: 'object' }, []), [': array is not object'])
+  assert.deepEqual(v({ enum: ['a'] }, 'b'), [': "b" is not one of ["a"]'])
+  assert.deepEqual(v({ const: 1 }, 2), [': is not 1'])
+  assert.deepEqual(v({ minLength: 2, maxLength: 3, pattern: '^a' }, 'b'), [': shorter than 2', ': does not match ^a'])
+  assert.deepEqual(v({ maxLength: 1 }, 'ab'), [': longer than 1'])
+  assert.deepEqual(v({ minimum: 1, maximum: 2 }, 0), [': under 1'])
+  assert.deepEqual(v({ maximum: 2 }, 3), [': over 2'])
+  assert.deepEqual(v({ minItems: 2, uniqueItems: true, items: { type: 'string' } }, [1, 1]), [
+    ': items repeat', '/0: integer is not string', '/1: integer is not string',
+  ])
+  assert.deepEqual(v({ minItems: 2 }, [1]), [': fewer than 2 items'])
+  assert.deepEqual(v({ maxItems: 0 }, [1]), [': more than 0 items'])
+  assert.deepEqual(v({ required: ['a'], properties: { 'b/c': { type: 'string' } }, additionalProperties: false }, { 'b/c': 1, d: 1 }), [
+    '/a: is required', '/b~1c: integer is not string', '/d: nothing is allowed here',
+  ])
+  assert.deepEqual(v({ properties: {} }, { a: 1 }), [])
+  assert.deepEqual(v({ oneOf: [] }, 1), [': the schema keyword oneOf is not supported'])
+  assert.deepEqual(unsupportedKeywords({ items: { anyOf: [] }, additionalProperties: true, properties: { a: { not: {} } } }), [
+    '/properties/a/not: the schema keyword not is not supported',
+    '/items/anyOf: the schema keyword anyOf is not supported',
+  ])
+})

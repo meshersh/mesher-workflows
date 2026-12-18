@@ -1,0 +1,194 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "github-issue-triage",
+  "group": "software",
+  "category": "developer-tools",
+  "title": "GitHub issue triage → AgentRQ",
+  "version": "0.1.0",
+  "description": "Classifies each new GitHub issue, scores its severity, checks AgentRQ for duplicates, files it as an AgentRQ issue, dispatches serious bugs to the repository's agent workspace, and comments on and labels the GitHub issue.",
+  "workflow": {
+    "start": "start",
+    "input": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "description": "The github hook's event: issue.opened or issue.reopened"
+        },
+        "payload": {
+          "type": "object",
+          "description": "GitHub's issues webhook, as GitHub sent it"
+        }
+      },
+      "required": ["event", "payload"],
+      "additionalProperties": false
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "repos": {
+          "type": "object",
+          "description": "The repositories to triage, by owner/name; an issue of any other is left alone",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The AgentRQ project its issues are filed in"
+              },
+              "workspaceId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The AgentRQ workspace whose agent gets its serious bugs; none dispatches nothing"
+              }
+            },
+            "required": ["projectId"],
+            "additionalProperties": false
+          }
+        },
+        "decide": {
+          "type": "object",
+          "description": "The decision model that classifies and scores",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["typesafe-jev", "openai-decisions"],
+              "default": "typesafe-jev"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "llm": {
+          "type": "object",
+          "description": "The model that checks duplicates and writes the AgentRQ issue",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["anthropic", "openai", "google-vertex-key", "google-vertex"],
+              "default": "anthropic"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "triage": {
+          "type": "object",
+          "properties": {
+            "dispatchAt": {
+              "type": "string",
+              "enum": ["low", "medium", "high", "critical"],
+              "default": "high",
+              "description": "The lowest severity of a bug that goes to an agent"
+            }
+          },
+          "additionalProperties": false
+        },
+        "github": {
+          "type": "object",
+          "properties": {
+            "comment": {
+              "type": "boolean",
+              "default": true,
+              "description": "Comment on the GitHub issue with the triage"
+            },
+            "labels": {
+              "type": "boolean",
+              "default": true,
+              "description": "Label the GitHub issue with its kind and severity"
+            }
+          },
+          "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "maxBytes": {
+              "type": "integer",
+              "minimum": 1000,
+              "default": 200000,
+              "description": "The most bytes of the issue's body the models read"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["repos"],
+      "additionalProperties": false
+    },
+    "uses": [
+      "agentrq",
+      "github",
+      "typesafe-jev",
+      "openai-decisions",
+      "anthropic",
+      "openai",
+      "google-vertex-key",
+      "google-vertex"
+    ],
+    "steps": [
+      {
+        "name": "start",
+        "title": "Read the issue",
+        "description": "Skips other events and repositories, then asks what kind of issue it is",
+        "ok": ["classified"],
+        "retries": 1
+      },
+      {
+        "name": "classified",
+        "title": "Classify",
+        "description": "Notes the kind, then scores the severity",
+        "ok": ["scored"],
+        "retries": 1
+      },
+      {
+        "name": "scored",
+        "title": "Score",
+        "description": "Notes the severity, then searches AgentRQ for the same issue",
+        "ok": ["searched"],
+        "err": ["searched"],
+        "retries": 1
+      },
+      {
+        "name": "searched",
+        "title": "Check for duplicates",
+        "description": "Has the model compare the open AgentRQ issues and write the issue to file",
+        "ok": ["drafted"],
+        "retries": 1
+      },
+      {
+        "name": "drafted",
+        "title": "Decide",
+        "description": "Files the issue, or notes the duplicate, then dispatches, comments and labels",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act",
+        "title": "Act",
+        "description": "Notes what the last action made, then does the next",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act_failed",
+        "title": "An action failed",
+        "description": "Notes the failure, then does the next action",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      }
+    ]
+  }
+}

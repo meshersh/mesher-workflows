@@ -1,0 +1,58 @@
+{
+  "id": "msg_fixture",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "{\"project\": {\"name\": \"Team invites\", \"summary\": \"Let workspace owners invite teammates by email link.\"}, \"milestones\": [\"API\", \"UI\"], \"issues\": [{\"key\": \"A1\", \"title\": \"Invite tokens table and model\", \"description\": \"Add an invites table (workspace, inviter, token hash, expiry). Done when migrations run up and down and the model has tests.\", \"milestone\": \"API\", \"priority\": \"high\", \"blockedBy\": []}, {\"key\": \"A2\", \"title\": \"POST /invites and accept endpoint\", \"description\": \"Create an invite and accept it with its token. Done when both endpoints have handler tests.\", \"milestone\": \"API\", \"priority\": \"high\", \"blockedBy\": [\"A1\"]}, {\"key\": \"U1\", \"title\": \"Invite dialog\", \"description\": \"A dialog in workspace settings that creates an invite link. Done when it has a component test.\", \"milestone\": \"UI\", \"priority\": \"medium\", \"blockedBy\": [\"A2\"]}, {\"key\": \"D1\", \"title\": \"Document invites\", \"description\": \"A docs page on inviting teammates.\", \"milestone\": \"\", \"priority\": \"low\", \"blockedBy\": []}]}",
+  "json": {
+    "project": {
+      "name": "Team invites",
+      "summary": "Let workspace owners invite teammates by email link."
+    },
+    "milestones": [
+      "API",
+      "UI"
+    ],
+    "issues": [
+      {
+        "key": "A1",
+        "title": "Invite tokens table and model",
+        "description": "Add an invites table (workspace, inviter, token hash, expiry). Done when migrations run up and down and the model has tests.",
+        "milestone": "API",
+        "priority": "high",
+        "blockedBy": []
+      },
+      {
+        "key": "A2",
+        "title": "POST /invites and accept endpoint",
+        "description": "Create an invite and accept it with its token. Done when both endpoints have handler tests.",
+        "milestone": "API",
+        "priority": "high",
+        "blockedBy": [
+          "A1"
+        ]
+      },
+      {
+        "key": "U1",
+        "title": "Invite dialog",
+        "description": "A dialog in workspace settings that creates an invite link. Done when it has a component test.",
+        "milestone": "UI",
+        "priority": "medium",
+        "blockedBy": [
+          "A2"
+        ]
+      },
+      {
+        "key": "D1",
+        "title": "Document invites",
+        "description": "A docs page on inviting teammates.",
+        "milestone": "",
+        "priority": "low",
+        "blockedBy": []
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 812,
+    "outputTokens": 402
+  }
+}

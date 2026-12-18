@@ -1,0 +1,21 @@
+[package]
+name = "mesher-workflow-kit"
+description = "What every mesher workflow in this repository shares: settings, LLM and decision calls, AgentRQ, GitHub and notifications."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mesher-sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+mesher-manifest.workspace = true

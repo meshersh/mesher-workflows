@@ -1,0 +1,73 @@
+# Copyright 2026 Contextual, Inc. https://mesher.sh
+# This notice may not be modified or removed.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Release
+
+# Each workflow is released on its own: push the tag <name>-v<version>,
+# <version> being its manifest's (and its Cargo.toml's). The run checks
+# the tag against the manifest, runs the checks, builds the workflow as a
+# wasm32-wasip2 component and makes the release with the assets
+# <name>.wasm and <name>.wasm.sha256, which an import installs from (as
+# mesher-hooks releases its hooks).
+on:
+  push:
+    tags: ["*-v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: meshersh/mesher-hooks
+          path: .mesher-hooks
+      - id: tag
+        run: |
+          name="${TAG%-v*}"
+          version="${TAG##*-v}"
+          manifest="workflows/$name/manifest.json"
+          if [ ! -f "$manifest" ]; then
+            echo "$TAG names no workflow: there is no $manifest" >&2
+            exit 1
+          fi
+          want=$(jq -r .version "$manifest")
+          if [ "$want" != "$version" ]; then
+            echo "$TAG is not $name's version $want (in $manifest)" >&2
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: rustup toolchain install
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        with:
+          tool: cargo-llvm-cov
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - env:
+          MESHER_HOOKS_DIR: .mesher-hooks
+          BUILD_WORKFLOWS: ${{ steps.tag.outputs.name }}
+        run: scripts/ci.sh notice fmt clippy test coverage node packages build
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.tag.outputs.name }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          (cd dist && sha256sum "$NAME.wasm" > "$NAME.wasm.sha256")
+          gh release create "$TAG" "dist/$NAME.wasm" "dist/$NAME.wasm.sha256" \
+            --verify-tag --title "$NAME $VERSION" \
+            --notes "The $NAME workflow, version $VERSION: \`$NAME.wasm\` (see workflows/$NAME/README.md)."

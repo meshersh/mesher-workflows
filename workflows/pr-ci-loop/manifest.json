@@ -1,0 +1,198 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "pr-ci-loop",
+  "group": "software",
+  "category": "developer-tools",
+  "title": "CI failure → back to the agent",
+  "version": "0.1.0",
+  "description": "When CI fails on a pull request, reads the failed jobs' logs, re-runs flaky ones, and hands a real failure back to the AgentRQ agent that opened it as a diagnosis, plus a comment on the pull request.",
+  "workflow": {
+    "start": "start",
+    "input": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "description": "The hook's event: github ci.failed, buildkite build.failed or circleci workflow.failed"
+        },
+        "payload": {
+          "type": "object",
+          "description": "The CI's webhook, as it sent it"
+        }
+      },
+      "required": ["event", "payload"],
+      "additionalProperties": false
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "repos": {
+          "type": "object",
+          "description": "The repositories to watch, by owner/name; a failure of any other is left alone",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The AgentRQ workspace that gets a new task when the pull request names none (and whose tasks get follow-ups)"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "maxReruns": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "default": 1,
+          "description": "How many times a flaky or infra failure of a GitHub run is re-run before it is diagnosed"
+        },
+        "decide": {
+          "type": "object",
+          "description": "The decision model that classifies the failure",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["typesafe-jev", "openai-decisions"],
+              "default": "typesafe-jev"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "llm": {
+          "type": "object",
+          "description": "The model that diagnoses the failure",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["anthropic", "openai", "google-vertex-key", "google-vertex"],
+              "default": "anthropic"
+            },
+            "model": {
+              "type": "string",
+              "description": "A model id; the connector's default when left out"
+            }
+          },
+          "additionalProperties": false
+        },
+        "github": {
+          "type": "object",
+          "properties": {
+            "comment": {
+              "type": "boolean",
+              "default": true,
+              "description": "Comment on the pull request with the diagnosis"
+            }
+          },
+          "additionalProperties": false
+        },
+        "logs": {
+          "type": "object",
+          "properties": {
+            "tailLines": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 5000,
+              "default": 300,
+              "description": "How many lines of each failed job's log to read, from the end"
+            }
+          },
+          "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "maxBytes": {
+              "type": "integer",
+              "minimum": 1000,
+              "default": 200000,
+              "description": "The most bytes of logs the model reads"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["repos"],
+      "additionalProperties": false
+    },
+    "uses": [
+      "github-actions",
+      "github",
+      "agentrq",
+      "typesafe-jev",
+      "openai-decisions",
+      "anthropic",
+      "openai",
+      "google-vertex-key",
+      "google-vertex"
+    ],
+    "steps": [
+      {
+        "name": "start",
+        "title": "Read the failure",
+        "description": "Skips other repositories; fetches a GitHub run's failed job logs, or classifies a Buildkite or CircleCI failure from its webhook",
+        "ok": ["logs", "classified"],
+        "err": ["logs"],
+        "retries": 1
+      },
+      {
+        "name": "logs",
+        "title": "Read the logs",
+        "description": "Keeps the end of the logs, then classifies the failure as flaky, infra or real",
+        "ok": ["classified"],
+        "retries": 1
+      },
+      {
+        "name": "classified",
+        "title": "Classify",
+        "description": "Re-runs a flaky or infra failure with re-runs left; otherwise asks the model for a diagnosis",
+        "ok": ["rerun", "diagnosed"],
+        "err": ["rerun_failed"],
+        "retries": 1
+      },
+      {
+        "name": "rerun",
+        "title": "Re-run",
+        "description": "Ends the run once the failed jobs run again"
+      },
+      {
+        "name": "rerun_failed",
+        "title": "Re-run refused",
+        "description": "Notes why, then asks the model for a diagnosis",
+        "ok": ["diagnosed"],
+        "retries": 1
+      },
+      {
+        "name": "diagnosed",
+        "title": "Hand it back",
+        "description": "Finds the AgentRQ task the pull request names, then follows up on it (or creates one) and comments on the pull request",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act",
+        "title": "Act",
+        "description": "Notes what the last action did, then does the next",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      },
+      {
+        "name": "act_failed",
+        "title": "An action failed",
+        "description": "Notes the failure, then does the next action; a refused follow-up becomes a new task",
+        "ok": ["act"],
+        "err": ["act_failed"],
+        "retries": 1
+      }
+    ]
+  }
+}

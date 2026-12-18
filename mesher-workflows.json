@@ -1,0 +1,15 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-workflows/v1.json",
+  "manifestVersion": 1,
+  "workflows": [
+    {
+      "package": "workflows/spec-to-agentrq/workflow.json"
+    },
+    {
+      "package": "workflows/github-issue-triage/workflow.json"
+    },
+    {
+      "package": "workflows/pr-ci-loop/workflow.json"
+    }
+  ]
+}

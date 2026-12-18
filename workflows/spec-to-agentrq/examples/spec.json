@@ -1,0 +1,4 @@
+{
+  "spec": "# Team invites\n\nWorkspace owners invite teammates with an email link that expires after 7 days.\n\n## API\n- Store invites with a hashed token.\n- Create and accept endpoints.\n\n## UI\n- An invite dialog in workspace settings.\n",
+  "title": "Team invites"
+}

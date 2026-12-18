@@ -7,7 +7,7 @@
 # license-review.yml run these same jobs.
 #
 #   scripts/ci.sh              every job except deny
-#   scripts/ci.sh fmt clippy   only those (notice fmt clippy test doc coverage node deny)
+#   scripts/ci.sh fmt clippy   only those (notice fmt clippy test doc coverage node packages build deny)
 #
 # notice: the licence notice on every source file. fmt: cargo fmt --check.
 # clippy: every target and feature; warnings, pedantic ones included, are
@@ -15,7 +15,9 @@
 # coverage: the tests again under cargo llvm-cov. It fails below 100% of
 # lines, functions and regions (see scripts/check-coverage.mjs; needs
 # `cargo install --locked cargo-llvm-cov` and node). node: the tests under
-# test/. deny: advisories, licences, bans and sources, as deny.toml sets
+# test/. packages: the workflow packages (scripts/check-packages.mjs; needs
+# a mesher-hooks checkout, MESHER_HOOKS_DIR or ../mesher-hooks). build:
+# every workflow (or BUILD_WORKFLOWS) as dist/<name>.wasm. deny: advisories, licences, bans and sources, as deny.toml sets
 # them (needs `cargo install --locked cargo-deny`).
 #
 # While the workspace has no crates, the cargo jobs pass with a notice.
@@ -70,13 +72,34 @@ job_node() {
   node --test test/*.test.mjs
 }
 
+# The workflow packages: the index, every package's rules and its hooks'
+# events. MESHER_HOOKS_DIR is a mesher-hooks checkout (default
+# ../mesher-hooks).
+job_packages() {
+  node scripts/check-packages.mjs
+}
+
+# Every workflow as a wasm32-wasip2 component, into dist/<name>.wasm; with
+# names, only those.
+job_build() {
+  local names name
+  read -ra names <<<"${BUILD_WORKFLOWS:-}"
+  [ ${#names[@]} -gt 0 ] || mapfile -t names < <(cd workflows && ls -d -- */ | tr -d /)
+  rm -rf dist && mkdir dist
+  for name in "${names[@]}"; do
+    cargo build --locked --release --target wasm32-wasip2 -p "$name"
+    cp "target/wasm32-wasip2/release/${name//-/_}.wasm" "dist/$name.wasm"
+  done
+  ls -l dist
+}
+
 job_deny() {
   skip_if_empty deny || cargo deny --locked check
 }
 
-all=(notice fmt clippy test doc coverage node deny)
+all=(notice fmt clippy test doc coverage node packages build deny)
 jobs=("$@")
-[ ${#jobs[@]} -gt 0 ] || jobs=(notice fmt clippy test doc coverage node)
+[ ${#jobs[@]} -gt 0 ] || jobs=(notice fmt clippy test doc coverage node packages)
 for job in "${jobs[@]}"; do
   case " ${all[*]} " in
   *" $job "*)

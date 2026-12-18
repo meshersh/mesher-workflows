@@ -1,0 +1,11 @@
+{
+  "id": "msg_fixture",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "",
+  "json": {
+    "duplicateOf": "",
+    "title": "Fix the login redirect loop after session expiry",
+    "summary": "After a session expires, /login and /dashboard redirect to each other until the browser gives up (ERR_TOO_MANY_REDIRECTS).\n\nReproduce: sign in, wait 30 minutes, reload.\n\nDone when an expired session lands on /login once and signing in works."
+  }
+}
