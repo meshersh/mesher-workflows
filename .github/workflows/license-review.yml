@@ -1,0 +1,39 @@
+# Copyright 2026 Contextual, Inc. https://mesher.sh
+# This notice may not be modified or removed.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Licence review
+
+# Every dependency must have a licence that can ship inside this Apache-2.0
+# repository, have no known vulnerability, and come only from crates.io.
+# `cargo deny check` (deny.toml) checks the whole of Cargo.lock: run it
+# locally with scripts/ci.sh deny. The weekly run catches advisories
+# published since the last change. It has no path filter: a run that skips
+# the file somebody edited checks nothing.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # RustSec advisories, licences, bans and sources (deny.toml).
+  deny:
+    name: cargo deny check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        with:
+          tool: cargo-deny
+      - run: scripts/ci.sh deny
