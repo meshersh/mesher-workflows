@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+# Each crate is listed by path, e.g. "crates/<name>". Not a "crates/*"
+# glob: cargo fails on a glob that matches nothing. While the list is empty,
+# scripts/ci.sh skips the cargo jobs.
+members = []
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+repository = "https://github.com/meshersh/mesher-workflows"
+homepage = "https://mesher.sh"
+
+# A crate takes these with `[lints] workspace = true`. CI runs clippy with
+# -D warnings, so a warning here fails the build just like a deny.
+[workspace.lints.rust]
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unsafe_code = "deny"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"

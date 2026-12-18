@@ -1,0 +1,82 @@
+# Copyright 2026 Contextual, Inc. https://mesher.sh
+# This notice may not be modified or removed.
+# SPDX-License-Identifier: Apache-2.0
+
+name: CI
+
+# Each job runs the same command locally: scripts/ci.sh <job>.
+# rust-toolchain.toml sets the toolchain and its components.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  # The licence notice and formatting: no build, so no cache.
+  notice-fmt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - run: scripts/ci.sh notice fmt
+
+  # Every target and feature, with warnings (clippy::pedantic too) as errors.
+  clippy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: scripts/ci.sh clippy
+
+  # The tests, then the docs with warnings as errors, so a broken intra-doc
+  # link fails here.
+  test-doc:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: scripts/ci.sh test doc
+
+  # 100% of lines, functions and regions, from the workspace's own tests.
+  # A region that cannot be covered carries a
+  # `// coverage: exclude — <reason>` note on its line. The gate rejects a
+  # note with no reason, and a note on a line that is now covered.
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: coverage
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        with:
+          tool: cargo-llvm-cov
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: scripts/ci.sh coverage
+
+  # The coverage gate's own tests.
+  node:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: scripts/ci.sh node

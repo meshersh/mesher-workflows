@@ -1,0 +1,47 @@
+# Copyright 2026 Contextual, Inc. https://mesher.sh
+# This notice may not be modified or removed.
+# SPDX-License-Identifier: Apache-2.0
+
+# cargo deny check: RustSec advisories, licences, bans and sources.
+# Run locally with scripts/ci.sh deny; .github/workflows/license-review.yml
+# runs the same check.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every vulnerability fails; unmaintained or yanked crates fail too.
+# An advisory on a crate with no safe upgrade goes in `ignore`, with a reason.
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Permissive licences only: everything here can ship inside an Apache-2.0
+# crate. A new permissive OSI licence gets a comment naming the crate.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.9
+# The allowlist is the policy, not what Cargo.lock uses today.
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

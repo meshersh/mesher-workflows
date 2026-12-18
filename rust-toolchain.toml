@@ -1,0 +1,6 @@
+[toolchain]
+channel = "1.100"
+profile = "minimal"
+# llvm-tools is for cargo llvm-cov, which the coverage gate uses
+# (scripts/ci.sh coverage).
+components = ["rustfmt", "clippy", "llvm-tools"]
