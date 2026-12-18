@@ -557,3 +557,16 @@ fn routes_through_the_component() {
     assert_eq!(parse(EXAMPLE_OPENED)["payload"], parse(OPENED));
     assert_eq!(parse(EXAMPLE_REOPENED)["payload"], parse(REOPENED));
 }
+
+/// Try it, after an import with the package's settings example: every
+/// example gets past the settings and on to its first call.
+#[test]
+fn every_example_runs_with_the_settings_example() {
+    let package: Value = serde_json::from_str(include_str!("../workflow.json")).unwrap();
+    for example in [EXAMPLE_OPENED, EXAMPLE_REOPENED] {
+        let input: Value = serde_json::from_str(example).unwrap();
+        let step = testing::step("start", input, package["settingsExample"].clone());
+        let out = testing::run(start, step);
+        assert!(!out["calls"][0].is_null());
+    }
+}

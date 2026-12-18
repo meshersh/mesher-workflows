@@ -65,7 +65,7 @@
       "provider": "anthropic"
     },
     "repos": {
-      "acme/api": {}
+      "octocat/Hello-World": {}
     },
     "docs": {
       "workspaceId": "<AgentRQ docs workspace id>"

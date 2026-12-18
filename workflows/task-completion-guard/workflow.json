@@ -48,14 +48,13 @@
       "repo": "meshersh/mesher-hooks",
       "events": [
         "task.completed"
-      ],
-      "optional": true
+      ]
     }
   ],
   "schedules": [],
   "settingsExample": {
     "workspaces": {
-      "<AgentRQ workspace id>": {
+      "0exampleWs1": {
         "repo": "octocat/Hello-World"
       }
     },

@@ -90,14 +90,16 @@ not filed.
   { "repo": "meshersh/mesher-workflows", "name": "github-issue-triage", "profile": "default",
     "choices": { "decide": "typesafe-jev", "llm": "anthropic" },
     "settings": { "repos": { "acme/api": { "projectId": "<AgentRQ project id>" } } },
-    "triggers": [ { "hook": "github", "registration": "new", "enabled": true } ] }
+    "triggers": [ { "hook": "github", "registration": "new", "enabled": true,
+                    "inputs": { "webhookSecret": "<a secret you choose>" } } ] }
   ```
 
 - **CLI:**
 
   ```sh
   mesher workflows import meshersh/mesher-workflows/github-issue-triage \
-    --profile default --settings @settings.json --choice decide=typesafe-jev --choice llm=anthropic
+    --profile default --settings @settings.json --choice decide=typesafe-jev --choice llm=anthropic \
+    -b '{"triggers": [{"hook": "github", "inputs": {"webhookSecret": "<a secret you choose>"}}]}'
   ```
 
 ## Try it

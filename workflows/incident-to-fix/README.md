@@ -103,15 +103,18 @@ flowchart TD
     "choices": { "decide": "typesafe-jev", "llm": "anthropic" },
     "settings": { "agentrq": { "projectId": "<AgentRQ project id>" },
                   "services": { "checkout": { "workspaceId": "<AgentRQ workspace id>" } } },
-    "triggers": [ { "hook": "sentry", "registration": "new", "enabled": true },
-                  { "hook": "pagerduty", "registration": "new", "enabled": true } ] }
+    "triggers": [ { "hook": "sentry", "registration": "new", "enabled": true,
+                    "inputs": { "clientSecret": "<the integration client secret>" } },
+                  { "hook": "pagerduty", "registration": "new", "enabled": true,
+                    "inputs": { "secret": "<the webhook signing secret>" } } ] }
   ```
 
 - **CLI:**
 
   ```sh
   mesher workflows import meshersh/mesher-workflows/incident-to-fix \
-    --profile default --settings @settings.json --choice decide=typesafe-jev --choice llm=anthropic
+    --profile default --settings @settings.json --choice decide=typesafe-jev --choice llm=anthropic \
+    -b '{"triggers": [{"hook": "sentry", "inputs": {"clientSecret": "<the integration client secret>"}}]}'
   ```
 
 ## Try it

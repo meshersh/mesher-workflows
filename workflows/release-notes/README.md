@@ -94,14 +94,16 @@ flowchart TD
   { "repo": "meshersh/mesher-workflows", "name": "release-notes", "profile": "default",
     "choices": { "llm": "anthropic" },
     "settings": { "repos": { "acme/api": {} }, "docs": { "workspaceId": "<AgentRQ docs workspace id>" } },
-    "triggers": [ { "hook": "github", "registration": "new", "enabled": true } ] }
+    "triggers": [ { "hook": "github", "registration": "new", "enabled": true,
+                    "inputs": { "webhookSecret": "<a secret you choose>" } } ] }
   ```
 
 - **CLI:**
 
   ```sh
   mesher workflows import meshersh/mesher-workflows/release-notes \
-    --profile default --settings @settings.json --choice llm=anthropic
+    --profile default --settings @settings.json --choice llm=anthropic \
+    -b '{"triggers": [{"hook": "github", "inputs": {"webhookSecret": "<a secret you choose>"}}]}'
   ```
 
 ## Try it

@@ -24,12 +24,12 @@ research) is skipped, and so is a task assigned to a person.
 
 | Starts on | Events | |
 |-----------|--------|-|
-| `agentrq` hook (meshersh/mesher-hooks, optional) | `task.completed` | AgentRQ's signed webhook. The hook answers AgentRQ's verification handshake when you add the endpoint. |
+| `agentrq` hook (meshersh/mesher-hooks) | `task.completed` | AgentRQ's signed webhook. The hook answers AgentRQ's verification handshake when you add the endpoint. |
 | Manual | | `{"taskId", "workspaceId"}`, to check a task by hand. |
 
-The trigger is marked optional while the agentrq hook's catalog entry is
-being fixed: until then, an import may warn about it. Add the hook's URL
-in AgentRQ's webhook settings, for the `task.completed` event.
+The import adds an agentrq registration (agentrq hook 1.0.1 or later) with
+the webhook's signing secret. Add its URL in AgentRQ's webhook settings, for
+the `task.completed` event.
 
 ## Steps
 
@@ -94,14 +94,16 @@ flowchart TD
     "choices": { "decide": "typesafe-jev" },
     "settings": { "workspaces": { "<AgentRQ workspace id>": { "repo": "acme/api" } },
                   "docs": { "workspaceId": "<AgentRQ docs workspace id>" } },
-    "triggers": [ { "hook": "agentrq", "registration": "new", "enabled": true } ] }
+    "triggers": [ { "hook": "agentrq", "registration": "new", "enabled": true,
+                    "inputs": { "secret": "<the webhook signing secret, whsec_…>" } } ] }
   ```
 
 - **CLI:**
 
   ```sh
   mesher workflows import meshersh/mesher-workflows/task-completion-guard \
-    --profile default --settings @settings.json --choice decide=typesafe-jev
+    --profile default --settings @settings.json --choice decide=typesafe-jev \
+    -b '{"triggers": [{"hook": "agentrq", "inputs": {"secret": "<the webhook signing secret, whsec_…>"}}]}'
   ```
 
 ## Try it
@@ -109,8 +111,10 @@ flowchart TD
 The wizard's **Try it** starts a run with one of the
 [`examples`](examples): the agentrq hook's `task.completed` fixture, or a
 manual `{taskId, workspaceId}`. Both name the made-up workspace
-`0exampleWs1`: add it to `/workspaces` to see it guarded, or change the IDs
-to a task of yours.
+`0exampleWs1`, which the package's settings example guards: with those
+settings the run goes on to look for the pull request. Change the IDs to a
+task of yours, and its workspace in `/workspaces`, to see a real one
+guarded.
 
 ## Limits and failure modes
 

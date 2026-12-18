@@ -92,14 +92,16 @@ flowchart TD
   { "repo": "meshersh/mesher-workflows", "name": "pr-ci-loop", "profile": "default",
     "choices": { "decide": "typesafe-jev", "llm": "anthropic" },
     "settings": { "repos": { "acme/api": { "workspaceId": "<AgentRQ workspace id>" } } },
-    "triggers": [ { "hook": "github", "registration": "new", "enabled": true } ] }
+    "triggers": [ { "hook": "github", "registration": "new", "enabled": true,
+                    "inputs": { "webhookSecret": "<a secret you choose>" } } ] }
   ```
 
 - **CLI:**
 
   ```sh
   mesher workflows import meshersh/mesher-workflows/pr-ci-loop \
-    --profile default --settings @settings.json --choice decide=typesafe-jev --choice llm=anthropic
+    --profile default --settings @settings.json --choice decide=typesafe-jev --choice llm=anthropic \
+    -b '{"triggers": [{"hook": "github", "inputs": {"webhookSecret": "<a secret you choose>"}}]}'
   ```
 
 ## Try it

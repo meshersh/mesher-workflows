@@ -72,7 +72,7 @@
   "schedules": [],
   "settingsExample": {
     "repos": {
-      "acme/api": {
+      "octocat/Hello-World": {
         "projectId": "<AgentRQ project id>",
         "workspaceId": "<AgentRQ workspace id>"
       }
