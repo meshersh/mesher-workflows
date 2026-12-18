@@ -16,7 +16,9 @@
 # lines, functions and regions (see scripts/check-coverage.mjs; needs
 # `cargo install --locked cargo-llvm-cov` and node). node: the tests under
 # test/. packages: the workflow packages (scripts/check-packages.mjs; needs
-# a mesher-hooks checkout, MESHER_HOOKS_DIR or ../mesher-hooks). build:
+# a mesher-hooks checkout, MESHER_HOOKS_DIR or ../mesher-hooks, and a
+# mesher-connectors checkout for the catalog builder, MESHER_CONNECTORS_DIR
+# or ../mesher-connectors). build:
 # every workflow (or BUILD_WORKFLOWS) as dist/<name>.wasm. deny: advisories, licences, bans and sources, as deny.toml sets
 # them (needs `cargo install --locked cargo-deny`).
 #
@@ -73,8 +75,9 @@ job_node() {
 }
 
 # The workflow packages: the index, every package's rules and its hooks'
-# events. MESHER_HOOKS_DIR is a mesher-hooks checkout (default
-# ../mesher-hooks).
+# events, then the workflows catalog builder's rules. MESHER_HOOKS_DIR is a
+# mesher-hooks checkout (default ../mesher-hooks), MESHER_CONNECTORS_DIR a
+# mesher-connectors one (default ../mesher-connectors).
 job_packages() {
   node scripts/check-packages.mjs
 }

@@ -6,8 +6,10 @@
   "group": "software",
   "category": "developer-tools",
   "title": "Task completion guard",
-  "version": "0.1.1",
+  "version": "0.1.2",
+  "icons": [{"mimeType":"image/svg+xml","sizes":["any"],"src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI2IiBmaWxsPSIjMTU4MDNkIi8+PHJlY3QgeD0iNS41IiB5PSI1LjUiIHdpZHRoPSIxMyIgaGVpZ2h0PSIxMyIgcng9IjIuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuOCIvPjxwYXRoIGQ9Ik04LjUgMTIuMmwyLjQgMi40IDQuNi01IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4K"}],
   "description": "When an agent completes an AgentRQ task, finds its pull request by the task ID. No pull request, one closed without merging, or failing checks send the agent a follow-up; a merged one can be posted to Discord, and a likely docs impact becomes a task for the docs workspace.",
+  "instructions": "The agentrq hook starts it when a task is completed. To check a task by hand, call startRun with {\"taskId\": \"<task id>\", \"workspaceId\": \"<workspace id>\"}. Read the outcome with getRun.",
   "workflow": {
     "start": "start",
     "input": {

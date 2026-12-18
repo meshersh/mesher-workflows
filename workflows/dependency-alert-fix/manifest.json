@@ -6,8 +6,10 @@
   "group": "software",
   "category": "developer-tools",
   "title": "Security alert → upgrade task",
-  "version": "0.1.1",
+  "version": "0.1.2",
+  "icons": [{"mimeType":"image/svg+xml","sizes":["any"],"src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI2IiBmaWxsPSIjYjQ1MzA5Ii8+PHBhdGggZD0iTTEyIDRsNi41IDIuNXY1YzAgNC0yLjggNi44LTYuNSA4LjUtMy43LTEuNy02LjUtNC41LTYuNS04LjV2LTV6IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTEyIDE1LjV2LTZNOS41IDEybDIuNS0yLjUgMi41IDIuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+Cg=="}],
   "description": "When Dependabot, GitHub code or secret scanning, or Snyk raises an alert, scores how exploitable and relevant it is, writes an advisory and an upgrade plan, and files it in AgentRQ: dispatched to the repository's agents at or above the threshold, filed at low priority below it.",
+  "instructions": "The github and snyk hooks start it on each alert. To file an alert by hand, call startRun with {\"event\", \"payload\"} as the hook would pass them: github dependabot.alert or security.alert, or snyk issues.found, with the vendor's webhook body. Read the outcome with getRun.",
   "workflow": {
     "start": "start",
     "input": {

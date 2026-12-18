@@ -96,7 +96,7 @@ dependencies = [
 
 [[package]]
 name = "daily-dev-digest"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",
@@ -106,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "dependency-alert-fix"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",
@@ -182,7 +182,7 @@ dependencies = [
 
 [[package]]
 name = "github-issue-triage"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",
@@ -336,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "incident-to-fix"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",
@@ -501,7 +501,7 @@ dependencies = [
 
 [[package]]
 name = "model-eval"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",
@@ -556,7 +556,7 @@ dependencies = [
 
 [[package]]
 name = "pr-ci-loop"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",
@@ -566,7 +566,7 @@ dependencies = [
 
 [[package]]
 name = "pr-review"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",
@@ -604,7 +604,7 @@ dependencies = [
 
 [[package]]
 name = "release-notes"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",
@@ -736,7 +736,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "spec-to-agentrq"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",
@@ -774,7 +774,7 @@ dependencies = [
 
 [[package]]
 name = "task-completion-guard"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "mesher-sdk",
  "mesher-workflow-kit",

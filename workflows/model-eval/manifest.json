@@ -6,8 +6,10 @@
   "group": "software",
   "category": "developer-tools",
   "title": "Model eval",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "icons": [{"mimeType":"image/svg+xml","sizes":["any"],"src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI2IiBmaWxsPSIjMGY3NjZlIi8+PHBhdGggZD0iTTUgMTguNWgxNCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTcgMTZ2LTRNMTEgMTZWOE0xNSAxNnYtNiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTE3IDcuNWwxLjIgMS4yIDIuMy0yLjciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPgo="}],
   "description": "Runs a prompt suite (inline or in a Pano doc) against Anthropic, OpenAI and Google Vertex models, has a decision model judge every answer against its expectation, saves the results table to Pano, and files an AgentRQ issue when a model's pass rate falls below the threshold or drops from the last run.",
+  "instructions": "Its schedule runs it each night. To run a suite now, call startRun with {\"cases\": [...]} or {\"panoDocId\": \"<Pano doc id>\"}, or {} for the suite in /suite/panoDocId. A run takes many steps: follow it with getRun; the finished run gives each model's pass rate and the results doc's docId.",
   "workflow": {
     "start": "start",
     "input": {

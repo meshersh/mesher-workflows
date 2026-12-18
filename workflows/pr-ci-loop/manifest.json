@@ -6,8 +6,10 @@
   "group": "software",
   "category": "developer-tools",
   "title": "CI failure → back to the agent",
-  "version": "0.1.1",
+  "version": "0.1.2",
+  "icons": [{"mimeType":"image/svg+xml","sizes":["any"],"src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI2IiBmaWxsPSIjYjQ1MzA5Ii8+PHBhdGggZD0iTTE3LjUgOUE2IDYgMCAxIDAgMTggMTMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xOCA1djRoLTQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMCAxMGw0IDRNMTQgMTBsLTQgNCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+Cg=="}],
   "description": "When CI fails on a pull request, reads the failed jobs' logs, re-runs flaky ones, and hands a real failure back to the AgentRQ agent that opened it as a diagnosis, plus a comment on the pull request.",
+  "instructions": "The github, buildkite and circleci hooks start it when CI fails on a pull request. To run it by hand, call startRun with {\"event\", \"payload\"} as the hook would pass them, such as github ci.failed with GitHub's workflow_run webhook. Read the outcome with getRun.",
   "workflow": {
     "start": "start",
     "input": {

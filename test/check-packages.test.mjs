@@ -10,19 +10,22 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  REPO,
   cargoVersion,
+  checkCatalog,
   checkPackage,
   checkRepository,
   iconProblem,
   isCron,
   isJsonPointer,
   isSafePath,
+  localFetchers,
   main,
   pointer,
   schemaHas,
@@ -58,12 +61,51 @@ function fixture() {
     dir,
     file,
     hooksDir: hooks,
+    connectorsDir: fakeConnectors(root),
     pkg: () => JSON.parse(readFileSync(file, 'utf8')),
     manifest: () => JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')),
     write: (path, value) => writeFileSync(join(dir, path), typeof value === 'string' ? value : JSON.stringify(value)),
     rules: () => checkRepository(root, { hooksDir: hooks }).map((p) => `${p.rule} ${p.path}`),
     done: () => rmSync(root, { recursive: true, force: true }),
   }
+}
+
+/**
+ * A stand-in for a mesher-connectors checkout in `root`: a catalog builder
+ * whose `readWorkflow` reads the package and its manifest through the
+ * fetchers it is given, at the tag they answer, and refuses a manifest
+ * with no icons, as catalog-rules.mjs does.
+ */
+function fakeConnectors(root) {
+  const dir = join(root, 'connectors')
+  mkdirSync(join(dir, 'scripts'), { recursive: true })
+  writeFileSync(join(dir, 'catalog.json'), JSON.stringify({ repositories: [{ full_name: 'meshersh/mesher-connectors' }] }))
+  writeFileSync(join(dir, 'hooks-catalog.json'), JSON.stringify({ repositories: [{ full_name: 'meshersh/mesher-hooks' }] }))
+  writeFileSync(join(dir, 'scripts', 'workflow-rules.mjs'), `
+export function parseWorkflowIndex(source) {
+  const doc = JSON.parse(source)
+  if (!Array.isArray(doc.workflows)) return { ok: false, violations: [{ path: '/workflows', rule: 'index-shape', message: 'no workflows' }] }
+  return { ok: true, workflows: doc.workflows.map((entry) => entry.package) }
+}
+export const describeViolation = ({ path, rule, message }) => \`\${path || '/'}: \${message} [\${rule}]\`
+`)
+  writeFileSync(join(dir, 'scripts', 'build-workflows-catalog.mjs'), `
+export const connectorIndex = (catalog) => new Map(catalog.repositories.map((row) => [row.full_name, new Map()]))
+export const hookIndex = (catalog) => new Map(catalog.repositories.map((row) => [row.full_name, new Map()]))
+export async function readWorkflow(repo, path, { fetchJson, fetchText }, catalogs) {
+  if (catalogs.connectors.size !== 1 || catalogs.hooks.size !== 1) throw new Error('no catalogs')
+  const pkg = JSON.parse(await fetchText(\`https://raw.githubusercontent.com/\${repo.fullName}/main/\${path}\`))
+  const [{ ref }] = await fetchJson(\`https://api.github.com/repos/\${repo.fullName}/git/matching-refs/tags/\${pkg.name}-v\`)
+  const tag = ref.slice('refs/tags/'.length)
+  const release = await fetchJson(\`https://api.github.com/repos/\${repo.fullName}/releases/tags/\${encodeURIComponent(tag)}\`)
+  if (release.assets[0].name !== \`\${pkg.name}.wasm\`) throw new Error('no asset')
+  const at = path.split('/').slice(0, -1).join('/')
+  const manifest = JSON.parse(await fetchText(\`https://raw.githubusercontent.com/\${repo.fullName}/refs/tags/\${tag}/\${at}/\${pkg.manifest}\`))
+  if (!Array.isArray(manifest.icons)) return { ok: false, tag, violations: [{ path: '/manifest', rule: 'package-manifest', message: '"icons" is required' }] }
+  return { ok: true, workflow: { name: pkg.name, tag } }
+}
+`)
+  return dir
 }
 
 /** Runs `change` on a fresh fixture's package and returns the rules broken. */
@@ -204,19 +246,65 @@ test('the index', () => {
   }
 })
 
-test('the command line', () => {
+test('the command line', async () => {
   const f = fixture()
   try {
     const lines = []
-    assert.equal(main(['--hooks', f.hooksDir], {}, f.root, (line) => lines.push(line)), 0)
+    assert.equal(await main(['--hooks', f.hooksDir, '--connectors', f.connectorsDir], {}, f.root, (line) => lines.push(line)), 0)
     assert.deepEqual(lines, ['check-packages: every package passes.'])
     lines.length = 0
-    assert.equal(main([], { MESHER_HOOKS_DIR: join(f.root, 'none') }, f.root, (line) => lines.push(line)), 1)
+    const env = { MESHER_HOOKS_DIR: f.hooksDir, MESHER_CONNECTORS_DIR: join(f.root, 'none') }
+    assert.equal(await main([], env, f.root, (line) => lines.push(line)), 1)
+    assert.match(lines[0], /mesher-workflows\.json: \[catalog-builder\] no mesher-connectors checkout at .*none/)
+    lines.length = 0
+    assert.equal(await main([], { MESHER_HOOKS_DIR: join(f.root, 'none') }, f.root, (line) => lines.push(line)), 1)
     assert.match(lines[0], /workflow\.json \/triggers\/0\/hook: \[package-unknown-hook\] no hooks\/github\/hook\.json/)
     assert.equal(lines.at(-1), 'check-packages: 3 problems.')
   } finally {
     f.done()
   }
+})
+
+test('the catalog builder', async () => {
+  const f = fixture()
+  try {
+    const rules = async () => (await checkCatalog(f.root, { connectorsDir: f.connectorsDir })).map((p) => `${p.rule} ${p.message}`)
+    assert.deepEqual(await rules(), [])
+    const manifest = f.manifest()
+    delete manifest.icons
+    f.write('manifest.json', manifest)
+    assert.deepEqual(await rules(), ['catalog package-manifest /manifest: "icons" is required [package-manifest]'])
+    writeFileSync(join(f.root, 'mesher-workflows.json'), '{}')
+    assert.deepEqual(await rules(), ['index-shape /workflows: no workflows [index-shape]'])
+  } finally {
+    f.done()
+  }
+})
+
+test('the catalog builder of a mesher-connectors checkout', async (t) => {
+  const connectorsDir = process.env.MESHER_CONNECTORS_DIR ?? join(ROOT, '..', 'mesher-connectors')
+  if (!existsSync(join(connectorsDir, 'scripts', 'build-workflows-catalog.mjs'))) {
+    t.skip(`no mesher-connectors checkout at ${connectorsDir}`)
+    return
+  }
+  assert.deepEqual(await checkCatalog(ROOT, { connectorsDir: resolve(ROOT, connectorsDir) }), [])
+})
+
+test('the local fetchers', async () => {
+  const fetchers = localFetchers(ROOT, new Map([[NAME, '9.9.9']]))
+  const raw = `https://raw.githubusercontent.com/${REPO.fullName}`
+  const api = `https://api.github.com/repos/${REPO.fullName}`
+  const pkg = await fetchers.fetchText(`${raw}/main/workflows/${NAME}/workflow.json`)
+  assert.equal(JSON.parse(pkg).name, NAME)
+  const icon = await fetchers.fetchBytes(`${raw}/refs/tags/${NAME}-v9.9.9/workflows/${NAME}/icon%2Esvg`)
+  assert.ok(Buffer.isBuffer(icon) && icon.length > 0)
+  assert.equal(await fetchers.fetchText(`${raw}/main/workflows/${NAME}/none.json`), null)
+  assert.equal(await fetchers.fetchBytes('https://example.com/icon.svg'), null)
+  assert.deepEqual(await fetchers.fetchJson(`${api}/git/matching-refs/tags/${NAME}-v`), [{ ref: `refs/tags/${NAME}-v9.9.9` }])
+  assert.deepEqual(await fetchers.fetchJson(`${api}/git/matching-refs/tags/other-v`), [])
+  const release = await fetchers.fetchJson(`${api}/releases/tags/${encodeURIComponent(`${NAME}-v9.9.9`)}`)
+  assert.equal(release.tag_name, `${NAME}-v9.9.9`)
+  assert.deepEqual(release.assets.map((asset) => asset.name), [`${NAME}.wasm`, `${NAME}.wasm.sha256`])
 })
 
 test('the helpers', () => {

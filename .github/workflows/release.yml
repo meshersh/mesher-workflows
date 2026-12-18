@@ -35,6 +35,10 @@ jobs:
         with:
           repository: meshersh/mesher-hooks
           path: .mesher-hooks
+      - uses: actions/checkout@v7
+        with:
+          repository: meshersh/mesher-connectors
+          path: .mesher-connectors
       - id: tag
         run: |
           name="${TAG%-v*}"
@@ -60,6 +64,7 @@ jobs:
           node-version: "22"
       - env:
           MESHER_HOOKS_DIR: .mesher-hooks
+          MESHER_CONNECTORS_DIR: .mesher-connectors
           BUILD_WORKFLOWS: ${{ steps.tag.outputs.name }}
         run: scripts/ci.sh notice fmt clippy test coverage node packages build
       - env:

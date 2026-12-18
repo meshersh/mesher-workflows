@@ -6,8 +6,10 @@
   "group": "software",
   "category": "developer-tools",
   "title": "GitHub issue triage → AgentRQ",
-  "version": "0.1.1",
+  "version": "0.1.2",
+  "icons": [{"mimeType":"image/svg+xml","sizes":["any"],"src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI2IiBmaWxsPSIjMGY3NjZlIi8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuOCIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjEuOCIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0xNyAxN2wzIDMiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo="}],
   "description": "Classifies each new GitHub issue, scores its severity, checks AgentRQ for duplicates, files it as an AgentRQ issue, dispatches serious bugs to the repository's agent workspace, and comments on and labels the GitHub issue.",
+  "instructions": "The github hook starts it when an issue is opened or reopened. To triage an issue by hand, call startRun with {\"event\": \"issue.opened\", \"payload\": <GitHub's issues webhook>}. Only repositories in its settings are triaged; read the outcome with getRun.",
   "workflow": {
     "start": "start",
     "input": {

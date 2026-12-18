@@ -6,8 +6,10 @@
   "group": "software",
   "category": "developer-tools",
   "title": "Pull request review",
-  "version": "0.1.1",
+  "version": "0.1.2",
+  "icons": [{"mimeType":"image/svg+xml","sizes":["any"],"src":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4Ij48cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHJ4PSI2IiBmaWxsPSIjNDMzOGNhIi8+PGNpcmNsZSBjeD0iMTAuNSIgY3k9IjEwLjUiIHI9IjQuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuOCIvPjxwYXRoIGQ9Ik0xNCAxNGw0IDQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik04LjUgMTAuNWwxLjUgMS41IDIuNS0zIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4K"}],
   "description": "When a pull request is opened or a review is requested, one or two models review its diff. A decision model checks each finding against the diff and drops what it does not support. The rest are posted as one review, and blocking findings go to the AgentRQ task named in the pull request.",
+  "instructions": "The github hook starts it when a pull request is opened or a review is requested. To review one by hand, call startRun with {\"event\": \"pr.opened\", \"payload\": <GitHub's pull_request webhook>}. Drafts and repositories not in its settings are skipped; read the outcome with getRun.",
   "workflow": {
     "start": "start",
     "input": {

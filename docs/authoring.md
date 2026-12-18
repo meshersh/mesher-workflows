@@ -12,7 +12,8 @@ A workflow here is a Rust crate under `workflows/<name>/` that builds as a
 crates/mesher-workflow-kit/   shared helpers, used by every workflow
 workflows/<name>/
   Cargo.toml                  version = the manifest's version
-  manifest.json               the connector manifest with its `workflow` block
+  manifest.json               the connector manifest with its `workflow` block,
+                              `instructions` and `icons` (icon.svg, embedded)
   workflow.json               the package: what an import needs
   README.md                   the template below
   icon.svg                    a safe SVG (or a PNG)
@@ -21,7 +22,7 @@ workflows/<name>/
   src/lib.rs                  the steps
   src/tests.rs                the tests
 mesher-workflows.json         the index of packages
-scripts/check-packages.mjs    the package rules, run by CI
+scripts/check-packages.mjs    the package rules and the catalog builder, run by CI
 ```
 
 Add the crate to `members` in the root `Cargo.toml`, with
@@ -88,6 +89,21 @@ sign-in, fails the call: the run goes to the call's `catch` step with
 - **Sign what you send.** Messages to people or agents say which workflow
   sent them (`agentrq::signed`, a `<sub>` line on GitHub).
 
+## The manifest
+
+An installed workflow is a connector, so its manifest follows the connector
+catalog's rules too (mesher-connectors' `catalog-rules.mjs`):
+
+- `icons`: the package's `icon.svg` as a base64 `data:` URI. mesher shows a
+  connector's icon from its manifest and never fetches an `https:` one, and
+  the workflows catalog leaves out a workflow with none. Don't write it by
+  hand: `MESHER_WRITE_ICONS=1 cargo test -p mesher-workflow-kit --test
+  packages` writes every manifest's from its icon (`icon::icons`), and the
+  same test fails while one differs. The component embeds manifest.json as
+  it is, so rebuild after changing an icon, and bump the version.
+- `instructions`: what the model calling the workflow should know: what
+  starts it, the input `startRun` takes, and what `getRun` gives back.
+
 ## The package
 
 `workflow.json` is what an import reads:
@@ -108,8 +124,14 @@ This repository is public: never commit a real ID, token or email.
 
 `scripts/ci.sh packages` checks them all, as an import would. It runs
 `scripts/check-packages.mjs` against a mesher-hooks checkout
-(`MESHER_HOOKS_DIR`, default `../mesher-hooks`) for the hooks' events. The
-kit's `tests/packages.rs` also runs mesher-manifest's own
+(`MESHER_HOOKS_DIR`, default `../mesher-hooks`) for the hooks' events.
+Then it runs the workflows catalog builder itself on every package, from a
+mesher-connectors checkout (`MESHER_CONNECTORS_DIR`, default
+`../mesher-connectors`): its `readWorkflow`, with the catalog's
+`catalog-rules.mjs` and `workflow-rules.mjs`, against its catalog.json and
+hooks-catalog.json, reading this tree where it would read the release tag.
+What fails there would keep the workflow out of `workflows-catalog.json`.
+The kit's `tests/packages.rs` also runs mesher-manifest's own
 `validate_package` on every package.
 
 ## The README
