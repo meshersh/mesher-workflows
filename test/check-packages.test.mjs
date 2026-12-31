@@ -42,14 +42,18 @@ const NAME = 'pr-ci-loop'
 
 const [INTAKES, HOOKS] = LAYOUTS
 
-/** Writes a checkout at `dir` in `layout`, of intakes with the events `sent` names. */
-function writeIntakes(dir, layout, sent) {
-  for (const [name, events] of Object.entries(sent)) {
-    mkdirSync(join(dir, layout.dir, name), { recursive: true })
-    writeFileSync(join(dir, layout.dir, name, layout.manifest), JSON.stringify({ name, events: events.map((event) => ({ name: event })) }))
-  }
-  const manifests = Object.keys(sent).map((name) => ({ manifest: `${layout.dir}/${name}/${layout.manifest}` }))
-  writeFileSync(join(dir, layout.index), JSON.stringify({ manifestVersion: 1, [layout.dir]: manifests }))
+/**
+ * Writes a checkout at `dir` in `layout`, of intakes with the events `sent`
+ * names, each described by a `file`: mesher-intakes keeps the name hook.json.
+ */
+function writeIntakes(dir, layout, sent, file = 'hook.json') {
+  const manifests = Object.entries(sent).map(([name, events]) => {
+    const manifest = `${layout.key}/${name}/${file}`
+    mkdirSync(dirname(join(dir, manifest)), { recursive: true })
+    writeFileSync(join(dir, manifest), JSON.stringify({ name, events: events.map((event) => ({ name: event })) }))
+    return { manifest }
+  })
+  writeFileSync(join(dir, layout.index), JSON.stringify({ manifestVersion: 1, [layout.key]: manifests }))
 }
 
 const SENT = { github: ['ci.failed', 'issue.opened'], buildkite: ['build.failed'], circleci: ['workflow.failed'] }
@@ -223,16 +227,32 @@ for (const layout of LAYOUTS) {
     assert.deepEqual(broken(({ pkg }) => { pkg.triggers[0].events.push('push') }, layout), ['package-hook-event /triggers/0/events/1'])
     const f = fixture(layout)
     try {
-      rmSync(join(f.intakesDir, layout.dir, 'buildkite'), { recursive: true })
-      const problems = checkPackage(f.file, { intakesDir: f.intakesDir })
-      assert.deepEqual(problems.map((p) => `${p.path} ${p.message}`), [
-        `/triggers/1/hook no ${layout.dir}/buildkite/${layout.manifest} in ${f.intakesDir}`,
+      const problems = () => checkPackage(f.file, { intakesDir: f.intakesDir }).map((p) => `${p.path} ${p.message}`)
+      rmSync(join(f.intakesDir, layout.key, 'buildkite'), { recursive: true })
+      assert.deepEqual(problems(), [
+        `/triggers/1/hook no ${layout.key}/buildkite/hook.json in ${f.intakesDir}, which its ${layout.index} lists`,
       ])
+      const { buildkite, ...rest } = SENT
+      writeIntakes(f.intakesDir, layout, rest)
+      assert.deepEqual(problems(), [`/triggers/1/hook ${layout.index} in ${f.intakesDir} lists no intake buildkite`])
     } finally {
       f.done()
     }
   })
 }
+
+test('an intake is read from the file the index lists, intake.json or hook.json', () => {
+  const f = fixture(INTAKES)
+  try {
+    // The hook.json files stay, now unlisted: only what the index names is read.
+    writeIntakes(f.intakesDir, INTAKES, { ...SENT, github: ['issue.opened'] }, 'intake.json')
+    assert.deepEqual(f.rules(), ['package-hook-event /triggers/0/events/0'])
+    writeIntakes(f.intakesDir, INTAKES, SENT, 'intake.json')
+    assert.deepEqual(f.rules(), [])
+  } finally {
+    f.done()
+  }
+})
 
 test('a checkout with both indexes is read in the new layout', () => {
   const f = fixture(HOOKS)
@@ -244,30 +264,33 @@ test('a checkout with both indexes is read in the new layout', () => {
   }
 })
 
-test('a trigger names its intake in intake or in hook', () => {
-  const renamed = (trigger) => {
-    trigger.intake = trigger.hook
-    delete trigger.hook
+test('a trigger names its intake in hook, not in intake', () => {
+  const f = fixture()
+  try {
+    const pkg = f.pkg()
+    const { hook, ...rest } = pkg.triggers[0]
+    pkg.triggers[0] = { ...rest, intake: hook }
+    f.write('workflow.json', pkg)
+    const problems = checkPackage(f.file, { intakesDir: f.intakesDir })
+    assert.deepEqual(problems.map((p) => `${p.rule} ${p.path}`), ['package-shape /triggers/0/intake'])
+    assert.match(problems[0].message, /released mesher servers refuse a key they do not know/)
+  } finally {
+    f.done()
   }
-  for (const layout of LAYOUTS) assert.deepEqual(broken(({ pkg }) => pkg.triggers.forEach(renamed), layout), [])
-  assert.deepEqual(broken(({ pkg }) => { renamed(pkg.triggers[1]); pkg.triggers[1].intake = 'jenkins' }), ['package-unknown-hook /triggers/1/intake'])
-  assert.deepEqual(broken(({ pkg }) => { renamed(pkg.triggers[1]); pkg.triggers[1].intake = 'Bad Name' }), [
-    'package-trigger /triggers/1/intake', 'package-unknown-hook /triggers/1/intake',
-  ])
-  // Both keys are refused, also when they agree; a trigger needs one.
-  assert.deepEqual(broken(({ pkg }) => { pkg.triggers[0].intake = pkg.triggers[0].hook }), ['package-shape /triggers/0'])
+  // Also beside a hook that agrees; a trigger needs a hook, and a good one.
+  assert.deepEqual(broken(({ pkg }) => { pkg.triggers[0].intake = pkg.triggers[0].hook }), ['package-shape /triggers/0/intake'])
+  assert.deepEqual(broken(({ pkg }) => { pkg.triggers[1].hook = 'Bad Name' }), ['package-trigger /triggers/1/hook', 'package-unknown-hook /triggers/1/hook'])
   assert.deepEqual(broken(({ pkg }) => { delete pkg.triggers[0].hook }), ['package-trigger /triggers/0/hook', 'package-unknown-hook /triggers/0/hook'])
 })
 
 test('the intakes repository has two names', () => {
   const rename = (trigger) => { trigger.repo = 'meshersh/mesher-intakes' }
   for (const layout of LAYOUTS) assert.deepEqual(broken(({ pkg }) => pkg.triggers.forEach(rename), layout), [])
-  // The same intake under the other name, or the other key, is the same trigger.
+  // The same intake under the other name is the same trigger.
   assert.deepEqual(broken(({ pkg }) => {
-    const { hook, ...rest } = pkg.triggers[0]
-    pkg.triggers[2] = { ...rest, intake: hook }
+    pkg.triggers[2] = { ...pkg.triggers[0] }
     rename(pkg.triggers[2])
-  }), ['package-trigger /triggers/2/intake'])
+  }), ['package-trigger /triggers/2/hook'])
 })
 
 test('where the intakes checkout is', () => {

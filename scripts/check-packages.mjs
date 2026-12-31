@@ -9,9 +9,9 @@
  *   node scripts/check-packages.mjs [--intakes <mesher-intakes checkout>]
  *                                   [--connectors <mesher-connectors checkout>]
  *
- * The intakes repository is moving from the name mesher-hooks to
- * mesher-intakes, so a checkout of it is read in either layout (`LAYOUTS`),
- * and `--hooks` still works for `--intakes`.
+ * The intakes repository was renamed from mesher-hooks to mesher-intakes and
+ * its files are moving with it, so a checkout of it is read in either layout
+ * (`LAYOUTS`), and `--hooks` still works for `--intakes`.
  *
  * The rules are the package rules of the spec (workflow.json, §2), which
  * mesher-manifest's `validate_package` also runs (see
@@ -24,9 +24,9 @@
  * - connectors: at most 32, names, repos, choices (2 to 8 options, a
  *   setting the settings schema has), and every name in the manifest's
  *   `workflow.uses` listed (directly or as an option) or built in;
- * - triggers: at most 8, the intake named in `intake` or in `hook` (not in
- *   both), 1 to 8 events each, every one declared by the intake's manifest
- *   in the mesher-intakes checkout;
+ * - triggers: at most 8, the intake named in `hook` (not yet in `intake`,
+ *   which released mesher servers refuse), 1 to 8 events each, every one
+ *   declared by the intake's manifest in the mesher-intakes checkout;
  * - schedules: at most 8, a cron of five fields, an input that fits;
  * - the settings schema: at most 32 KiB, no secrets; the settings example
  *   fits it, and each choice's value in it is one of its options;
@@ -63,17 +63,18 @@ export const README_MAX_BYTES = 64 * 1024
 export const EXAMPLE_MAX_BYTES = 256 * 1024
 export const SETTINGS_SCHEMA_MAX_BYTES = 32 * 1024
 
-/** The repository of the intakes, by its name today and the one it will be renamed to. */
+/** The repository of the intakes, by its former name, which published packages keep, and its name today. */
 export const INTAKES_REPOS = ['meshersh/mesher-hooks', 'meshersh/mesher-intakes']
 
 /**
- * How a checkout of that repository is laid out: its index, and each
- * intake's manifest as `<dir>/<name>/<manifest>`. The newer layout is
- * first: it is the one read when a checkout has both indexes.
+ * How a checkout of that repository is laid out: its index, and the key the
+ * index lists its intakes under. Each entry's `manifest` is the path of an
+ * `<intake name>/intake.json` or `<intake name>/hook.json`. The newer layout
+ * is first: it is the one read when a checkout has both indexes.
  */
 export const LAYOUTS = [
-  { index: 'mesher-intakes.json', dir: 'intakes', manifest: 'intake.json' },
-  { index: 'mesher-hooks.json', dir: 'hooks', manifest: 'hook.json' },
+  { index: 'mesher-intakes.json', key: 'intakes' },
+  { index: 'mesher-hooks.json', key: 'hooks' },
 ]
 
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -293,8 +294,11 @@ function repoKey(repo) {
 export function intakeEvents(intakesDir, name) {
   const layout = LAYOUTS.find(({ index }) => existsSync(join(intakesDir, index)))
   if (!layout) return { problem: `no mesher-intakes or mesher-hooks checkout at ${intakesDir}: set MESHER_INTAKES_DIR or --intakes` }
-  const file = join(intakesDir, layout.dir, name, layout.manifest)
-  if (!existsSync(file)) return { problem: `no ${layout.dir}/${name}/${layout.manifest} in ${intakesDir}` }
+  const index = JSON.parse(readFileSync(join(intakesDir, layout.index), 'utf8'))
+  const path = index[layout.key].map((entry) => entry.manifest).find((listed) => listed.split('/').at(-2) === name)
+  if (path === undefined) return { problem: `${layout.index} in ${intakesDir} lists no intake ${name}` }
+  const file = join(intakesDir, path)
+  if (!existsSync(file)) return { problem: `no ${path} in ${intakesDir}, which its ${layout.index} lists` }
   const manifest = JSON.parse(readFileSync(file, 'utf8'))
   return { events: (manifest.events ?? []).map((event) => event.name) }
 }
@@ -385,15 +389,14 @@ export function checkPackage(file, { intakesDir }) {
   const intakes = new Set()
   triggers.forEach((trigger, i) => {
     const at = `/triggers/${i}`
-    if ('intake' in trigger && 'hook' in trigger) {
-      problems.push(violation(file, at, 'package-shape', 'a trigger names its intake in `intake` or in `hook`, not in both'))
+    if ('intake' in trigger) {
+      problems.push(violation(file, `${at}/intake`, 'package-shape', 'name the intake in `hook`: released mesher servers refuse a key they do not know, and `intake` is one'))
       return
     }
-    const key = 'intake' in trigger ? 'intake' : 'hook'
-    const name = trigger[key]
+    const name = trigger.hook
     const id = `${repoKey(trigger.repo)}/${name}`
     if (typeof name !== 'string' || !ID_RE.test(name) || intakes.has(id)) {
-      problems.push(violation(file, `${at}/${key}`, 'package-trigger', 'an intake name, once per repository'))
+      problems.push(violation(file, `${at}/hook`, 'package-trigger', 'an intake name, once per repository'))
     }
     intakes.add(id)
     const events = Array.isArray(trigger.events) ? trigger.events : []
@@ -406,7 +409,7 @@ export function checkPackage(file, { intakesDir }) {
     }
     const declared = intakeEvents(intakesDir, String(name))
     if (declared.problem) {
-      problems.push(violation(file, `${at}/${key}`, 'package-unknown-hook', declared.problem))
+      problems.push(violation(file, `${at}/hook`, 'package-unknown-hook', declared.problem))
       return
     }
     events.forEach((event, j) => {

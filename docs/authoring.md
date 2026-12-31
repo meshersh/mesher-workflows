@@ -114,11 +114,12 @@ catalog's rules too (mesher-connectors' `catalog-rules.mjs`):
   the manifest's;
 - `connectors`: each with its repo and a `why` (≤256). A choice lists 2 to
   8 options and names the setting it sets;
-- `triggers`: the intakes of meshersh/mesher-hooks and their events. Name the
-  intake in the `hook` key: `{"hook": "github", "repo": "meshersh/mesher-hooks",
-  "events": ["ci.failed"]}`. An `intake` key is coming in its place, but do
-  not write it yet: released mesher servers refuse a package that has it. A
-  trigger with both keys is refused;
+- `triggers`: the intakes of meshersh/mesher-intakes and their events. Name
+  the intake in the `hook` key, and the repository by its former name:
+  `{"hook": "github", "repo": "meshersh/mesher-hooks", "events": ["ci.failed"]}`.
+  Released mesher servers compare that name exactly. An `intake` key is coming
+  in place of `hook`, but the check refuses it for now: released servers refuse
+  a package with a key they do not know;
 - `schedules`;
 - `settingsExample`: it must fit the settings schema;
 - `examples` (≤8): inputs that fit `workflow.input`.
@@ -127,12 +128,11 @@ Use placeholders for IDs in examples and settings (`<AgentRQ workspace id>`).
 This repository is public: never commit a real ID, token or email.
 
 `scripts/ci.sh packages` checks them all, as an import would. It runs
-`scripts/check-packages.mjs` against a checkout of the intakes repository
+`scripts/check-packages.mjs` against a mesher-intakes checkout
 (`MESHER_INTAKES_DIR`, default `../mesher-intakes` if it exists, else
-`../mesher-hooks`) for the intakes' events. That repository is
-meshersh/mesher-hooks, which will be renamed to meshersh/mesher-intakes: the
-check takes either name and either layout (`hooks/<name>/hook.json` or
-`intakes/<name>/intake.json`), and the older `MESHER_HOOKS_DIR` still works.
+`../mesher-hooks`) for the intakes' events. That repository was mesher-hooks:
+the check reads the manifests its `mesher-intakes.json` lists, else those its
+`mesher-hooks.json` does, and the older `MESHER_HOOKS_DIR` still works.
 Then it runs the workflows catalog builder itself on every package, from a
 mesher-connectors checkout (`MESHER_CONNECTORS_DIR`, default
 `../mesher-connectors`): its `readWorkflow`, with the catalog's
@@ -156,7 +156,7 @@ The kit's `tests/packages.rs` also runs mesher-manifest's own
 ## Tests
 
 Coverage must be 100% (`scripts/ci.sh coverage`). Put vendor payloads in
-`fixtures/`, copied from the intake's own `fixtures` in mesher-hooks where
+`fixtures/`, copied from the intake's own `fixtures` in mesher-intakes where
 they exist. Put connector answers there too, in the form mesher hands them over:
 a JSON string for a text-only tool. Drive whole runs with
 `testing::simulate` and a fake that answers by tool. Then test each step's
