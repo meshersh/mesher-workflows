@@ -2,9 +2,9 @@
 
 Ready-made workflows for [mesher](https://mesher.sh). Each is a
 `wasm32-wasip2` component built with the mesher-sdk workflow API, packaged
-with what an import needs: the connectors it uses and why, the hooks that
+with what an import needs: the connectors it uses and why, the intakes that
 start it, a settings schema with an example, a README and example inputs.
-Import one and mesher installs the workflow, the connectors and the hooks,
+Import one and mesher installs the workflow, the connectors and the intakes,
 then lists the sign-ins left to do.
 
 ## Catalogue
@@ -34,16 +34,16 @@ The index of the packages is [`mesher-workflows.json`](mesher-workflows.json).
 Every import does the same thing: it plans first, saying what it will
 install, reuse and ask for, and changes nothing. Then it applies the plan.
 That covers the workflow component, its connectors, their exposure in the
-profile, the settings, the hooks with their routes, and the schedules. A
+profile, the settings, the intakes with their routes, and the schedules. A
 second import resumes or upgrades and never duplicates.
 
 - **Web UI:** Discover › **Workflows**, open a workflow, then **Import**.
   The wizard has five steps:
   1. Overview: the workflow's README.
   2. Choices and settings: the model to use, and the settings, prefilled from the example.
-  3. Triggers and schedules: reuse a hook registration or make a new one.
+  3. Triggers and schedules: reuse an intake registration or make a new one.
   4. Review the plan, then import.
-  5. Finish: sign-in buttons, each new hook URL with its vendor's setup steps, and **Try it**, which starts a run with one of the package's examples.
+  5. Finish: sign-in buttons, each new intake URL with its vendor's setup steps, and **Try it**, which starts a run with one of the package's examples.
 - **From an assistant (`callTool`):** the `manage` connector has
   `searchWorkflows`, `planWorkflowImport` and `importWorkflow`, so you can
   ask Claude, Cursor or Gemini to "import the CI loop workflow":
@@ -58,6 +58,8 @@ second import resumes or upgrades and never duplicates.
     "triggers": [ { "hook": "github", "registration": "new", "enabled": true } ]
   }
   ```
+
+  A trigger names its intake in the `hook` key.
 
 - **CLI:**
 
@@ -92,9 +94,9 @@ fixed:
 | A package's choice installs one option. | `pr-review`'s second reviewer (`/review/providers`) has to be installed by hand. | mesher-sdks (package format) and mesher (import) |
 | A run has no fan-in: no step sees the answers of calls made together. | Reads and actions that could run in parallel run one after the other. `model-eval` asks and judges its case × model pairs one at a time, two steps each, so a run judges at most 45 pairs. | mesher-sdk and mesher (a join step) |
 | A scheduled run does not know its schedule's time zone. | `daily-dev-digest` takes its date's time zone from `/digest/timeZone`, which has to be kept the same as the schedule's. | mesher (the schedule's time zone in the run) |
-| mesher-hooks has no fixtures for github `pr.opened`, `pr.review_requested`, `release.published` or `dependabot.alert`, sentry `issue.created`, datadog `monitor.triggered`, or a whole PagerDuty V3 webhook. | The fixtures here are derived from the hooks' own samples and docs. | mesher-hooks |
+| mesher-hooks has no fixtures for github `pr.opened`, `pr.review_requested`, `release.published` or `dependabot.alert`, sentry `issue.created`, datadog `monitor.triggered`, or a whole PagerDuty V3 webhook. | The fixtures here are derived from the intakes' own samples and docs. | mesher-hooks |
 | `pano save` answers no absolute URL. | Links to a Pano doc are relative (`/pano/<id>`): they work inside AgentRQ, not in Discord or email. | agentrq |
-| The agentrq hook's catalog entry is still being fixed. | `task-completion-guard` marks its `agentrq` trigger optional, and an import may warn about it until the entry is fixed. | mesher-connectors (the catalog) |
+| The agentrq intake's catalog entry is still being fixed. | `task-completion-guard` marks its `agentrq` trigger optional, and an import may warn about it until the entry is fixed. | mesher-connectors (the catalog) |
 
 ## Contributing
 

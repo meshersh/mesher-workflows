@@ -5,7 +5,7 @@
 //! Every package in `mesher-workflows.json` passes the package rules that
 //! mesher and the workflows catalog run (mesher-manifest's
 //! `validate_package` and `validate_index`). JSON Schema checks and the
-//! hooks' events are `scripts/check-packages.mjs`'s.
+//! intakes' events are `scripts/check-packages.mjs`'s.
 
 use std::fs;
 use std::path::{Path, PathBuf};

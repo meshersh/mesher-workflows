@@ -16,9 +16,9 @@
 # lines, functions and regions (see scripts/check-coverage.mjs; needs
 # `cargo install --locked cargo-llvm-cov` and node). node: the tests under
 # test/. packages: the workflow packages (scripts/check-packages.mjs; needs
-# a mesher-hooks checkout, MESHER_HOOKS_DIR or ../mesher-hooks, and a
-# mesher-connectors checkout for the catalog builder, MESHER_CONNECTORS_DIR
-# or ../mesher-connectors). build:
+# a checkout of the intakes repository, MESHER_INTAKES_DIR or
+# ../mesher-intakes or ../mesher-hooks, and a mesher-connectors checkout for
+# the catalog builder, MESHER_CONNECTORS_DIR or ../mesher-connectors). build:
 # every workflow (or BUILD_WORKFLOWS) as dist/<name>.wasm. deny: advisories, licences, bans and sources, as deny.toml sets
 # them (needs `cargo install --locked cargo-deny`).
 #
@@ -74,9 +74,11 @@ job_node() {
   node --test test/*.test.mjs
 }
 
-# The workflow packages: the index, every package's rules and its hooks'
-# events, then the workflows catalog builder's rules. MESHER_HOOKS_DIR is a
-# mesher-hooks checkout (default ../mesher-hooks), MESHER_CONNECTORS_DIR a
+# The workflow packages: the index, every package's rules and its intakes'
+# events, then the workflows catalog builder's rules. MESHER_INTAKES_DIR is a
+# checkout of the intakes repository, before or after its rename from
+# mesher-hooks (default ../mesher-intakes, else ../mesher-hooks;
+# MESHER_HOOKS_DIR, the older name, still works). MESHER_CONNECTORS_DIR is a
 # mesher-connectors one (default ../mesher-connectors).
 job_packages() {
   node scripts/check-packages.mjs

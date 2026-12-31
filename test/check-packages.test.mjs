@@ -5,7 +5,8 @@
 /**
  * Tests for the package check: the repository's own packages pass, and
  * each rule catches what it is for, on a copy of a real package in a
- * temporary repository with a stand-in mesher-hooks checkout.
+ * temporary repository with a stand-in checkout of the intakes repository,
+ * in the layout it has as mesher-hooks or as mesher-intakes.
  */
 
 import { test } from 'node:test'
@@ -16,12 +17,14 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  LAYOUTS,
   REPO,
   cargoVersion,
   checkCatalog,
   checkPackage,
   checkRepository,
   iconProblem,
+  intakesCheckout,
   isCron,
   isJsonPointer,
   isSafePath,
@@ -37,8 +40,22 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const NAME = 'pr-ci-loop'
 
-/** A repository with one package (a copy of pr-ci-loop) and the hooks it triggers on. */
-function fixture() {
+const [INTAKES, HOOKS] = LAYOUTS
+
+/** Writes a checkout at `dir` in `layout`, of intakes with the events `sent` names. */
+function writeIntakes(dir, layout, sent) {
+  for (const [name, events] of Object.entries(sent)) {
+    mkdirSync(join(dir, layout.dir, name), { recursive: true })
+    writeFileSync(join(dir, layout.dir, name, layout.manifest), JSON.stringify({ name, events: events.map((event) => ({ name: event })) }))
+  }
+  const manifests = Object.keys(sent).map((name) => ({ manifest: `${layout.dir}/${name}/${layout.manifest}` }))
+  writeFileSync(join(dir, layout.index), JSON.stringify({ manifestVersion: 1, [layout.dir]: manifests }))
+}
+
+const SENT = { github: ['ci.failed', 'issue.opened'], buildkite: ['build.failed'], circleci: ['workflow.failed'] }
+
+/** A repository with one package (a copy of pr-ci-loop) and, in `layout`, the intakes it triggers on. */
+function fixture(layout = HOOKS) {
   const root = mkdtempSync(join(tmpdir(), 'check-packages-'))
   const dir = join(root, 'workflows', NAME)
   const from = join(ROOT, 'workflows', NAME)
@@ -50,22 +67,19 @@ function fixture() {
     manifestVersion: 1,
     workflows: [{ package: `workflows/${NAME}/workflow.json` }],
   }))
-  const hooks = join(root, 'hooks')
-  for (const [hook, events] of [['github', ['ci.failed', 'issue.opened']], ['buildkite', ['build.failed']], ['circleci', ['workflow.failed']]]) {
-    mkdirSync(join(hooks, 'hooks', hook), { recursive: true })
-    writeFileSync(join(hooks, 'hooks', hook, 'hook.json'), JSON.stringify({ name: hook, events: events.map((name) => ({ name })) }))
-  }
+  const intakesDir = join(root, 'checkout')
+  writeIntakes(intakesDir, layout, SENT)
   const file = join(dir, 'workflow.json')
   return {
     root,
     dir,
     file,
-    hooksDir: hooks,
+    intakesDir,
     connectorsDir: fakeConnectors(root),
     pkg: () => JSON.parse(readFileSync(file, 'utf8')),
     manifest: () => JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')),
     write: (path, value) => writeFileSync(join(dir, path), typeof value === 'string' ? value : JSON.stringify(value)),
-    rules: () => checkRepository(root, { hooksDir: hooks }).map((p) => `${p.rule} ${p.path}`),
+    rules: () => checkRepository(root, { intakesDir }).map((p) => `${p.rule} ${p.path}`),
     done: () => rmSync(root, { recursive: true, force: true }),
   }
 }
@@ -109,8 +123,8 @@ export async function readWorkflow(repo, path, { fetchJson, fetchText }, catalog
 }
 
 /** Runs `change` on a fresh fixture's package and returns the rules broken. */
-function broken(change) {
-  const f = fixture()
+function broken(change, layout) {
+  const f = fixture(layout)
   try {
     const pkg = f.pkg()
     const manifest = f.manifest()
@@ -124,12 +138,12 @@ function broken(change) {
 }
 
 test('the repository passes', () => {
-  const hooksDir = process.env.MESHER_HOOKS_DIR ?? join(ROOT, '..', 'mesher-hooks')
+  const intakesDir = intakesCheckout([], process.env, ROOT)
   const f = fixture()
   try {
     assert.deepEqual(f.rules(), [])
-    // Every real package passes the rules that need no hooks checkout.
-    const rules = checkRepository(ROOT, { hooksDir }).map((p) => p.rule)
+    // Every real package passes the rules that need no intakes checkout.
+    const rules = checkRepository(ROOT, { intakesDir }).map((p) => p.rule)
     assert.deepEqual(rules.filter((rule) => rule !== 'package-unknown-hook'), [])
   } finally {
     f.done()
@@ -144,7 +158,7 @@ test('the package shape', () => {
   const f = fixture()
   try {
     f.write('workflow.json', '{')
-    assert.deepEqual(checkPackage(f.file, { hooksDir: f.hooksDir }).map((p) => p.rule), ['package-shape'])
+    assert.deepEqual(checkPackage(f.file, { intakesDir: f.intakesDir }).map((p) => p.rule), ['package-shape'])
   } finally {
     f.done()
   }
@@ -194,13 +208,83 @@ test('connectors, choices and uses', () => {
   assert.deepEqual(broken(({ pkg }) => { delete pkg.settingsExample.llm }), [])
 })
 
-test('triggers and the hooks they name', () => {
+test('triggers and the intakes they name', () => {
   assert.deepEqual(broken(({ pkg }) => { pkg.triggers[0].events.push('push') }), ['package-hook-event /triggers/0/events/1'])
   assert.deepEqual(broken(({ pkg }) => { pkg.triggers[1].hook = 'jenkins' }), ['package-unknown-hook /triggers/1/hook'])
   assert.deepEqual(broken(({ pkg }) => { pkg.triggers[1].repo = 'acme/hooks' }), ['package-unknown-hook /triggers/1/repo'])
   assert.deepEqual(broken(({ pkg }) => { pkg.triggers[2] = { ...pkg.triggers[0] } }), ['package-trigger /triggers/2/hook'])
   assert.deepEqual(broken(({ pkg }) => { pkg.triggers[0].events = [] }), ['package-trigger-events /triggers/0/events'])
   assert.deepEqual(broken(({ pkg }) => { pkg.triggers = Array.from({ length: 9 }, () => pkg.triggers[0]) })[0], 'package-triggers /triggers')
+})
+
+for (const layout of LAYOUTS) {
+  test(`triggers against a checkout with ${layout.index}`, () => {
+    assert.deepEqual(broken(() => {}, layout), [])
+    assert.deepEqual(broken(({ pkg }) => { pkg.triggers[0].events.push('push') }, layout), ['package-hook-event /triggers/0/events/1'])
+    const f = fixture(layout)
+    try {
+      rmSync(join(f.intakesDir, layout.dir, 'buildkite'), { recursive: true })
+      const problems = checkPackage(f.file, { intakesDir: f.intakesDir })
+      assert.deepEqual(problems.map((p) => `${p.path} ${p.message}`), [
+        `/triggers/1/hook no ${layout.dir}/buildkite/${layout.manifest} in ${f.intakesDir}`,
+      ])
+    } finally {
+      f.done()
+    }
+  })
+}
+
+test('a checkout with both indexes is read in the new layout', () => {
+  const f = fixture(HOOKS)
+  try {
+    writeIntakes(f.intakesDir, INTAKES, { ...SENT, github: ['issue.opened'] })
+    assert.deepEqual(f.rules(), ['package-hook-event /triggers/0/events/0'])
+  } finally {
+    f.done()
+  }
+})
+
+test('a trigger names its intake in intake or in hook', () => {
+  const renamed = (trigger) => {
+    trigger.intake = trigger.hook
+    delete trigger.hook
+  }
+  for (const layout of LAYOUTS) assert.deepEqual(broken(({ pkg }) => pkg.triggers.forEach(renamed), layout), [])
+  assert.deepEqual(broken(({ pkg }) => { renamed(pkg.triggers[1]); pkg.triggers[1].intake = 'jenkins' }), ['package-unknown-hook /triggers/1/intake'])
+  assert.deepEqual(broken(({ pkg }) => { renamed(pkg.triggers[1]); pkg.triggers[1].intake = 'Bad Name' }), [
+    'package-trigger /triggers/1/intake', 'package-unknown-hook /triggers/1/intake',
+  ])
+  // Both keys are refused, also when they agree; a trigger needs one.
+  assert.deepEqual(broken(({ pkg }) => { pkg.triggers[0].intake = pkg.triggers[0].hook }), ['package-shape /triggers/0'])
+  assert.deepEqual(broken(({ pkg }) => { delete pkg.triggers[0].hook }), ['package-trigger /triggers/0/hook', 'package-unknown-hook /triggers/0/hook'])
+})
+
+test('the intakes repository has two names', () => {
+  const rename = (trigger) => { trigger.repo = 'meshersh/mesher-intakes' }
+  for (const layout of LAYOUTS) assert.deepEqual(broken(({ pkg }) => pkg.triggers.forEach(rename), layout), [])
+  // The same intake under the other name, or the other key, is the same trigger.
+  assert.deepEqual(broken(({ pkg }) => {
+    const { hook, ...rest } = pkg.triggers[0]
+    pkg.triggers[2] = { ...rest, intake: hook }
+    rename(pkg.triggers[2])
+  }), ['package-trigger /triggers/2/intake'])
+})
+
+test('where the intakes checkout is', () => {
+  const root = mkdtempSync(join(tmpdir(), 'intakes-checkout-'))
+  try {
+    const repo = join(root, 'mesher-workflows')
+    const at = (argv, env = {}) => intakesCheckout(argv, env, repo).slice(root.length + 1)
+    assert.equal(at([]), 'mesher-hooks')
+    mkdirSync(join(root, 'mesher-intakes'))
+    assert.equal(at([]), 'mesher-intakes')
+    assert.equal(at([], { MESHER_HOOKS_DIR: '../old' }), 'old')
+    assert.equal(at([], { MESHER_HOOKS_DIR: '../old', MESHER_INTAKES_DIR: '../new' }), 'new')
+    assert.equal(at(['--hooks', '../flag'], { MESHER_INTAKES_DIR: '../new' }), 'flag')
+    assert.equal(at(['--hooks', '../flag', '--intakes', '../newflag']), 'newflag')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('schedules', () => {
@@ -250,15 +334,18 @@ test('the command line', async () => {
   const f = fixture()
   try {
     const lines = []
-    assert.equal(await main(['--hooks', f.hooksDir, '--connectors', f.connectorsDir], {}, f.root, (line) => lines.push(line)), 0)
-    assert.deepEqual(lines, ['check-packages: every package passes.'])
+    for (const flag of ['--intakes', '--hooks']) {
+      lines.length = 0
+      assert.equal(await main([flag, f.intakesDir, '--connectors', f.connectorsDir], {}, f.root, (line) => lines.push(line)), 0)
+      assert.deepEqual(lines, ['check-packages: every package passes.'])
+    }
     lines.length = 0
-    const env = { MESHER_HOOKS_DIR: f.hooksDir, MESHER_CONNECTORS_DIR: join(f.root, 'none') }
+    const env = { MESHER_INTAKES_DIR: f.intakesDir, MESHER_CONNECTORS_DIR: join(f.root, 'none') }
     assert.equal(await main([], env, f.root, (line) => lines.push(line)), 1)
     assert.match(lines[0], /mesher-workflows\.json: \[catalog-builder\] no mesher-connectors checkout at .*none/)
     lines.length = 0
-    assert.equal(await main([], { MESHER_HOOKS_DIR: join(f.root, 'none') }, f.root, (line) => lines.push(line)), 1)
-    assert.match(lines[0], /workflow\.json \/triggers\/0\/hook: \[package-unknown-hook\] no hooks\/github\/hook\.json/)
+    assert.equal(await main([], { MESHER_INTAKES_DIR: join(f.root, 'none') }, f.root, (line) => lines.push(line)), 1)
+    assert.match(lines[0], /workflow\.json \/triggers\/0\/hook: \[package-unknown-hook\] no mesher-intakes or mesher-hooks checkout at .*none: set MESHER_INTAKES_DIR or --intakes/)
     assert.equal(lines.at(-1), 'check-packages: 3 problems.')
   } finally {
     f.done()

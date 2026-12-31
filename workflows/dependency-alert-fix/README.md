@@ -31,13 +31,13 @@ what the next alert searches for.
 
 ## Triggers
 
-| Hook (meshersh/mesher-hooks) | Events | |
-|------------------------------|--------|-|
+| Intake (meshersh/mesher-hooks) | Events | |
+|--------------------------------|--------|-|
 | `github` | `dependabot.alert` | A Dependabot alert was opened, reopened or reintroduced. |
 | `github` | `security.alert` | A code scanning or secret scanning alert was opened or reopened, or a secret was found public. |
-| `snyk` (optional) | `issues.found` | A project's test found new issues at or above the hook's severity. The run takes the issue with the highest priority score and counts the others. |
+| `snyk` (optional) | `issues.found` | A project's test found new issues at or above the intake's severity. The run takes the issue with the highest priority score and counts the others. |
 
-The run's input is the hook's `{"event", "payload"}`.
+The run's input is the intake's `{"event", "payload"}`.
 
 ## Steps
 
@@ -122,7 +122,7 @@ flowchart TD
 The wizard's **Try it** starts a run with one of the
 [`examples`](examples): a Dependabot alert, a code scanning alert, a secret
 scanning alert or a Snyk test that found new issues. The code scanning,
-secret scanning and Snyk examples are the hooks' own fixtures; the
+secret scanning and Snyk examples are the intakes' own fixtures; the
 Dependabot one follows GitHub's documented `dependabot_alert` payload (see
 Limits). Add `octocat/Hello-World` (or, for Snyk, `snyk/goof`) to
 `/repos` with a workspace, or set `/defaultWorkspaceId`, to see one
@@ -151,4 +151,4 @@ dispatched.
   tasks a minute, so a burst of alerts (a new advisory across many
   repositories) can be refused.
 - mesher-hooks has no `dependabot_alert` fixture yet, so this one follows
-  GitHub's documentation and the hook's own test.
+  GitHub's documentation and the intake's own test.

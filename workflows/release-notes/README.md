@@ -85,7 +85,7 @@ flowchart TD
 
 - **Web UI:** Discover › **Workflows** › *Release notes* › **Import**.
   Pick the model, add your repositories and the docs workspace, and reuse a
-  github hook registration or make a new one (tick **Releases**). Sign in
+  github intake registration or make a new one (tick **Releases**). Sign in
   to GitHub, AgentRQ and Discord on the last page.
 - **From an assistant (`callTool`):** the `manage` connector's
   `planWorkflowImport`, then `importWorkflow`:
