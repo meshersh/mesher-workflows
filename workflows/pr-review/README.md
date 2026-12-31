@@ -15,12 +15,12 @@ with it (`0kGogHmaqvZ/team-invites`).
 
 ## Triggers
 
-| Hook (meshersh/mesher-hooks) | Event | |
-|------------------------------|-------|-|
+| Intake (meshersh/mesher-hooks) | Event | |
+|--------------------------------|-------|-|
 | `github` | `pr.opened` | A pull request was opened. |
 | `github` | `pr.review_requested` | Someone asked for a review: ask for one again to review the new commits. |
 
-The run's input is the hook's `{"event", "payload"}`. A pull request of a
+The run's input is the intake's `{"event", "payload"}`. A pull request of a
 repository that is not in `/repos` is left alone, and so is a draft unless
 `/review/skipDrafts` is `false`.
 
@@ -95,7 +95,7 @@ reviewers.
 
 - **Web UI:** Discover › **Workflows** › *Pull request review* › **Import**.
   Pick the decision model and the reviewer, add your repositories, and
-  reuse a github hook registration or make a new one (tick **Pull
+  reuse a github intake registration or make a new one (tick **Pull
   requests**). Sign in to GitHub and AgentRQ on the last page. For a second
   reviewer, install its connector and add it to `/review/providers`.
 - **From an assistant (`callTool`):** the `manage` connector's

@@ -13,8 +13,8 @@ and severity.
 
 ## Triggers
 
-The github hook (meshersh/mesher-hooks), events `issue.opened` and
-`issue.reopened`. The run's input is the hook's `{"event", "payload"}`,
+The github intake (meshersh/mesher-hooks), events `issue.opened` and
+`issue.reopened`. The run's input is the intake's `{"event", "payload"}`,
 the payload being GitHub's `issues` webhook as GitHub sent it. An issue of
 a repository that is not in `/repos` is left alone, and so is any other
 event.
@@ -80,7 +80,7 @@ not filed.
 
 - **Web UI:** Discover › **Workflows** › *GitHub issue triage → AgentRQ* ›
   **Import**. Pick the decision model and the model, add your repositories,
-  reuse a github hook registration or make a new one, then follow the hook
+  reuse a github intake registration or make a new one, then follow the intake
   URL's GitHub steps (tick the **Issues** event) and sign in to GitHub and
   AgentRQ on the last page.
 - **From an assistant (`callTool`):** the `manage` connector's

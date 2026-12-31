@@ -6,13 +6,17 @@
 /**
  * Checks every workflow package the index lists, as an import would:
  *
- *   node scripts/check-packages.mjs [--hooks <mesher-hooks checkout>]
+ *   node scripts/check-packages.mjs [--intakes <mesher-intakes checkout>]
  *                                   [--connectors <mesher-connectors checkout>]
+ *
+ * The intakes repository is moving from the name mesher-hooks to
+ * mesher-intakes, so a checkout of it is read in either layout (`LAYOUTS`),
+ * and `--hooks` still works for `--intakes`.
  *
  * The rules are the package rules of the spec (workflow.json, §2), which
  * mesher-manifest's `validate_package` also runs (see
  * crates/mesher-workflow-kit/tests/packages.rs), plus what that needs a
- * JSON Schema validator or the hooks for:
+ * JSON Schema validator or the intakes for:
  *
  * - the index: shape, paths, no package twice;
  * - each package: shape, name = the manifest's, paths, files, README size,
@@ -20,8 +24,9 @@
  * - connectors: at most 32, names, repos, choices (2 to 8 options, a
  *   setting the settings schema has), and every name in the manifest's
  *   `workflow.uses` listed (directly or as an option) or built in;
- * - triggers: at most 8, 1 to 8 events each, every one declared by the
- *   hook's hook.json in the mesher-hooks checkout;
+ * - triggers: at most 8, the intake named in `intake` or in `hook` (not in
+ *   both), 1 to 8 events each, every one declared by the intake's manifest
+ *   in the mesher-intakes checkout;
  * - schedules: at most 8, a cron of five fields, an input that fits;
  * - the settings schema: at most 32 KiB, no secrets; the settings example
  *   fits it, and each choice's value in it is one of its options;
@@ -40,7 +45,7 @@
  * reads this working tree where it would read the release tag, and is
  * given a release with the assets the release workflow publishes, so what
  * fails here is what would keep the package out of the catalog: a manifest
- * with no data: icon or no instructions, a connector or hook event the
+ * with no data: icon or no instructions, a connector or intake event the
  * catalogs do not list, and every package rule again.
  */
 
@@ -57,7 +62,19 @@ export const MAX_EXAMPLES = 8
 export const README_MAX_BYTES = 64 * 1024
 export const EXAMPLE_MAX_BYTES = 256 * 1024
 export const SETTINGS_SCHEMA_MAX_BYTES = 32 * 1024
-export const HOOKS_REPO = 'meshersh/mesher-hooks'
+
+/** The repository of the intakes, by its name today and the one it will be renamed to. */
+export const INTAKES_REPOS = ['meshersh/mesher-hooks', 'meshersh/mesher-intakes']
+
+/**
+ * How a checkout of that repository is laid out: its index, and each
+ * intake's manifest as `<dir>/<name>/<manifest>`. The newer layout is
+ * first: it is the one read when a checkout has both indexes.
+ */
+export const LAYOUTS = [
+  { index: 'mesher-intakes.json', dir: 'intakes', manifest: 'intake.json' },
+  { index: 'mesher-hooks.json', dir: 'hooks', manifest: 'hook.json' },
+]
 
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
@@ -264,16 +281,26 @@ function text(problems, file, path, value, max) {
   }
 }
 
-/** The events a hook's hook.json declares, or null when it cannot be read. */
-export function hookEvents(hooksDir, hook) {
-  const file = join(hooksDir, 'hooks', hook, 'hook.json')
-  if (!existsSync(file)) return null
+/** One key for a repository: the intakes repository's two names are the same one. */
+function repoKey(repo) {
+  return INTAKES_REPOS.includes(repo) ? INTAKES_REPOS[0] : repo
+}
+
+/**
+ * The events the intake `name` declares in the checkout at `intakesDir`, as
+ * `{ events }`, or as `{ problem }` why they cannot be read.
+ */
+export function intakeEvents(intakesDir, name) {
+  const layout = LAYOUTS.find(({ index }) => existsSync(join(intakesDir, index)))
+  if (!layout) return { problem: `no mesher-intakes or mesher-hooks checkout at ${intakesDir}: set MESHER_INTAKES_DIR or --intakes` }
+  const file = join(intakesDir, layout.dir, name, layout.manifest)
+  if (!existsSync(file)) return { problem: `no ${layout.dir}/${name}/${layout.manifest} in ${intakesDir}` }
   const manifest = JSON.parse(readFileSync(file, 'utf8'))
-  return (manifest.events ?? []).map((event) => event.name)
+  return { events: (manifest.events ?? []).map((event) => event.name) }
 }
 
 /** Every violation of the package at `file`. */
-export function checkPackage(file, { hooksDir }) {
+export function checkPackage(file, { intakesDir }) {
   const problems = []
   const dir = dirname(file)
   const pkg = readJson(file, problems, '', 'package-shape')
@@ -355,28 +382,35 @@ export function checkPackage(file, { hooksDir }) {
   // Triggers.
   const triggers = Array.isArray(pkg.triggers) ? pkg.triggers : []
   if (triggers.length > MAX_TRIGGERS) problems.push(violation(file, '/triggers', 'package-triggers', `at most ${MAX_TRIGGERS}`))
-  const hooks = new Set()
+  const intakes = new Set()
   triggers.forEach((trigger, i) => {
     const at = `/triggers/${i}`
-    if (typeof trigger.hook !== 'string' || !ID_RE.test(trigger.hook) || hooks.has(`${trigger.repo}/${trigger.hook}`)) {
-      problems.push(violation(file, `${at}/hook`, 'package-trigger', 'a hook name, once per repository'))
+    if ('intake' in trigger && 'hook' in trigger) {
+      problems.push(violation(file, at, 'package-shape', 'a trigger names its intake in `intake` or in `hook`, not in both'))
+      return
     }
-    hooks.add(`${trigger.repo}/${trigger.hook}`)
+    const key = 'intake' in trigger ? 'intake' : 'hook'
+    const name = trigger[key]
+    const id = `${repoKey(trigger.repo)}/${name}`
+    if (typeof name !== 'string' || !ID_RE.test(name) || intakes.has(id)) {
+      problems.push(violation(file, `${at}/${key}`, 'package-trigger', 'an intake name, once per repository'))
+    }
+    intakes.add(id)
     const events = Array.isArray(trigger.events) ? trigger.events : []
     if (events.length < 1 || events.length > MAX_TRIGGER_EVENTS) {
       problems.push(violation(file, `${at}/events`, 'package-trigger-events', `1 to ${MAX_TRIGGER_EVENTS} events`))
     }
-    if (trigger.repo !== HOOKS_REPO) {
-      problems.push(violation(file, `${at}/repo`, 'package-unknown-hook', `only ${HOOKS_REPO}'s hooks are checked here`))
+    if (!INTAKES_REPOS.includes(trigger.repo)) {
+      problems.push(violation(file, `${at}/repo`, 'package-unknown-hook', `only the intakes of ${INTAKES_REPOS.join(' or ')} are checked here`))
       return
     }
-    const declared = hookEvents(hooksDir, trigger.hook)
-    if (declared === null) {
-      problems.push(violation(file, `${at}/hook`, 'package-unknown-hook', `no hooks/${trigger.hook}/hook.json in ${hooksDir}`))
+    const declared = intakeEvents(intakesDir, String(name))
+    if (declared.problem) {
+      problems.push(violation(file, `${at}/${key}`, 'package-unknown-hook', declared.problem))
       return
     }
     events.forEach((event, j) => {
-      if (!declared.includes(event)) problems.push(violation(file, `${at}/events/${j}`, 'package-hook-event', `the ${trigger.hook} hook does not send ${event}`))
+      if (!declared.events.includes(event)) problems.push(violation(file, `${at}/events/${j}`, 'package-hook-event', `the ${name} intake does not send ${event}`))
     })
   })
 
@@ -446,7 +480,7 @@ export function checkPackage(file, { hooksDir }) {
 }
 
 /** Every violation of the index at `root` and the packages it lists. */
-export function checkRepository(root, { hooksDir }) {
+export function checkRepository(root, { intakesDir }) {
   const file = join(root, 'mesher-workflows.json')
   const problems = []
   const index = readJson(file, problems, '', 'index-shape')
@@ -471,7 +505,7 @@ export function checkRepository(root, { hooksDir }) {
       problems.push(violation(file, at, 'package-file', `there is no file ${entry.package}`))
       return
     }
-    problems.push(...checkPackage(pkg, { hooksDir }))
+    problems.push(...checkPackage(pkg, { intakesDir }))
   })
   return problems
 }
@@ -551,19 +585,34 @@ export async function checkCatalog(root, { connectorsDir }) {
   return problems
 }
 
+/** The value after `flag` in `argv`, or undefined without the flag. */
+function flagValue(argv, flag) {
+  const at = argv.indexOf(flag)
+  return at >= 0 ? argv[at + 1] : undefined
+}
+
 /**
- * The command line: `--hooks <dir>`, else MESHER_HOOKS_DIR, else
- * ../mesher-hooks; `--connectors <dir>`, else MESHER_CONNECTORS_DIR, else
+ * The checkout of the intakes repository: `--intakes <dir>` or `--hooks
+ * <dir>`, else MESHER_INTAKES_DIR or MESHER_HOOKS_DIR, else
+ * ../mesher-intakes when there is one, else ../mesher-hooks. The new name
+ * wins where both are given.
+ */
+export function intakesCheckout(argv, env, root) {
+  const given = flagValue(argv, '--intakes') ?? flagValue(argv, '--hooks') ?? env.MESHER_INTAKES_DIR ?? env.MESHER_HOOKS_DIR
+  if (given !== undefined) return resolve(root, given)
+  const renamed = resolve(root, '../mesher-intakes')
+  return existsSync(renamed) ? renamed : resolve(root, '../mesher-hooks')
+}
+
+/**
+ * The command line: the intakes checkout as `intakesCheckout` finds it;
+ * `--connectors <dir>`, else MESHER_CONNECTORS_DIR, else
  * ../mesher-connectors.
  */
 export async function main(argv, env, root, log = console.log) {
-  const option = (flag, name, fallback) => {
-    const at = argv.indexOf(flag)
-    return resolve(root, at >= 0 ? argv[at + 1] : (env[name] ?? fallback))
-  }
-  const hooksDir = option('--hooks', 'MESHER_HOOKS_DIR', '../mesher-hooks')
-  const connectorsDir = option('--connectors', 'MESHER_CONNECTORS_DIR', '../mesher-connectors')
-  const problems = checkRepository(root, { hooksDir })
+  const intakesDir = intakesCheckout(argv, env, root)
+  const connectorsDir = resolve(root, flagValue(argv, '--connectors') ?? env.MESHER_CONNECTORS_DIR ?? '../mesher-connectors')
+  const problems = checkRepository(root, { intakesDir })
   if (problems.length === 0) problems.push(...(await checkCatalog(root, { connectorsDir })))
   for (const p of problems) log(`${p.file}${p.path ? ` ${p.path}` : ''}: [${p.rule}] ${p.message}`)
   log(problems.length === 0 ? 'check-packages: every package passes.' : `check-packages: ${problems.length} problems.`)

@@ -24,10 +24,10 @@ research) is skipped, and so is a task assigned to a person.
 
 | Starts on | Events | |
 |-----------|--------|-|
-| `agentrq` hook (meshersh/mesher-hooks) | `task.completed` | AgentRQ's signed webhook. The hook answers AgentRQ's verification handshake when you add the endpoint. |
+| `agentrq` intake (meshersh/mesher-hooks) | `task.completed` | AgentRQ's signed webhook. The intake answers AgentRQ's verification handshake when you add the endpoint. |
 | Manual | | `{"taskId", "workspaceId"}`, to check a task by hand. |
 
-The import adds an agentrq registration (agentrq hook 1.0.1 or later) with
+The import adds an agentrq registration (agentrq intake 1.0.1 or later) with
 the webhook's signing secret. Add its URL in AgentRQ's webhook settings, for
 the `task.completed` event.
 
@@ -83,7 +83,7 @@ flowchart TD
 
 - **Web UI:** Discover › **Workflows** › *Task completion guard* ›
   **Import**. Pick the decision model, list the workspaces to guard with
-  their repositories, and add an agentrq registration. Its hook URL goes in
+  their repositories, and add an agentrq registration. Its intake URL goes in
   AgentRQ's webhook settings, with the `task.completed` event. Sign in to
   AgentRQ, GitHub and Discord on the last page.
 - **From an assistant (`callTool`):** the `manage` connector's
@@ -109,7 +109,7 @@ flowchart TD
 ## Try it
 
 The wizard's **Try it** starts a run with one of the
-[`examples`](examples): the agentrq hook's `task.completed` fixture, or a
+[`examples`](examples): the agentrq intake's `task.completed` fixture, or a
 manual `{taskId, workspaceId}`. Both name the made-up workspace
 `0exampleWs1`, which the package's settings example guards: with those
 settings the run goes on to look for the pull request. Change the IDs to a

@@ -17,13 +17,13 @@ task in the repository's workspace.
 
 ## Triggers
 
-| Hook (meshersh/mesher-hooks) | Event | |
-|------------------------------|-------|-|
+| Intake (meshersh/mesher-hooks) | Event | |
+|--------------------------------|-------|-|
 | `github` | `ci.failed` | GitHub's `workflow_run` webhook: logs and re-runs through `github-actions`. |
 | `buildkite` (optional) | `build.failed` | What the webhook says; no logs, no re-runs. |
 | `circleci` (optional) | `workflow.failed` | What the webhook says; no logs, no re-runs. |
 
-The run's input is the hook's `{"event", "payload"}`. A failure of a
+The run's input is the intake's `{"event", "payload"}`. A failure of a
 repository that is not in `/repos` is left alone.
 
 ## Steps
@@ -82,7 +82,7 @@ flowchart TD
 
 - **Web UI:** Discover › **Workflows** › *CI failure → back to the agent* ›
   **Import**. Pick the decision model and the model, add your repositories,
-  reuse a github hook registration or make a new one (tick **Workflow
+  reuse a github intake registration or make a new one (tick **Workflow
   runs**), and add Buildkite or CircleCI if you use them. Sign in to
   GitHub, GitHub Actions and AgentRQ on the last page.
 - **From an assistant (`callTool`):** the `manage` connector's

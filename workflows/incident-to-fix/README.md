@@ -23,14 +23,14 @@ what the next alert searches for.
 
 ## Triggers
 
-| Hook (meshersh/mesher-hooks) | Events | |
-|------------------------------|--------|-|
+| Intake (meshersh/mesher-hooks) | Events | |
+|--------------------------------|--------|-|
 | `sentry` | `issue.created`, `issue.regressed`, `issue.escalating` | Service: the Sentry project's slug. |
 | `datadog` (optional) | `monitor.triggered` | Service: the `service:` tag, from `$TAGS` or `$ALERT_SCOPE`. |
 | `alertmanager` (optional) | `alert.firing` | Service: the alert's `service` label, else its `job`. |
 | `pagerduty` (optional) | `incident.triggered` | Service: the PagerDuty service's name. |
 
-The run's input is the hook's `{"event", "payload"}`.
+The run's input is the intake's `{"event", "payload"}`.
 
 ## Steps
 
@@ -93,7 +93,7 @@ flowchart TD
   **Import**. Pick the decision model and the model, set the project and
   your services' workspaces, and add a registration for each alert source
   you use (Sentry is required; Datadog, Alertmanager and PagerDuty are
-  optional). Each new hook URL comes with its vendor's setup steps. Sign in
+  optional). Each new intake URL comes with its vendor's setup steps. Sign in
   to AgentRQ, Sentry and Discord on the last page.
 - **From an assistant (`callTool`):** the `manage` connector's
   `planWorkflowImport`, then `importWorkflow`:
@@ -135,7 +135,7 @@ the vendor's sample payload. Set `/services` for the example's service
   has a stack trace. The other sources have only what their webhook says.
   A failed read is noted, and the model works from the alert alone.
 - Datadog does not escape the values it fills into its payload template, so
-  an alert title containing `"` is refused by the hook before this runs.
+  an alert title containing `"` is refused by the intake before this runs.
 - When the issue cannot be filed, nothing is dispatched. The Discord post
   says the issue was not filed, and the run's `failed` says why.
 - Each new issue makes an AgentRQ task when it is dispatched. AgentRQ
