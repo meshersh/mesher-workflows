@@ -94,7 +94,7 @@ fixed:
 | A package's choice installs one option. | `pr-review`'s second reviewer (`/review/providers`) has to be installed by hand. | mesher-sdks (package format) and mesher (import) |
 | A run has no fan-in: no step sees the answers of calls made together. | Reads and actions that could run in parallel run one after the other. `model-eval` asks and judges its case × model pairs one at a time, two steps each, so a run judges at most 45 pairs. | mesher-sdk and mesher (a join step) |
 | A scheduled run does not know its schedule's time zone. | `daily-dev-digest` takes its date's time zone from `/digest/timeZone`, which has to be kept the same as the schedule's. | mesher (the schedule's time zone in the run) |
-| mesher-hooks has no fixtures for github `pr.opened`, `pr.review_requested`, `release.published` or `dependabot.alert`, sentry `issue.created`, datadog `monitor.triggered`, or a whole PagerDuty V3 webhook. | The fixtures here are derived from the intakes' own samples and docs. | mesher-hooks |
+| mesher-intakes has no fixtures for github `pr.opened`, `pr.review_requested`, `release.published` or `dependabot.alert`, sentry `issue.created`, datadog `monitor.triggered`, or a whole PagerDuty V3 webhook. | The fixtures here are derived from the intakes' own samples and docs. | mesher-intakes |
 | `pano save` answers no absolute URL. | Links to a Pano doc are relative (`/pano/<id>`): they work inside AgentRQ, not in Discord or email. | agentrq |
 | The agentrq intake's catalog entry is still being fixed. | `task-completion-guard` marks its `agentrq` trigger optional, and an import may warn about it until the entry is fixed. | mesher-connectors (the catalog) |
 
