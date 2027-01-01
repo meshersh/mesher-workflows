@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Copyright 2026 Contextual, Inc. https://mesher.sh
+// Copyright 2027 Contextual, Inc. https://mesher.sh
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: Apache-2.0
 
